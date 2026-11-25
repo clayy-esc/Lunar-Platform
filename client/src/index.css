@@ -2203,3 +2203,125 @@
     }
   }
 }
+
+
+/* === Interactivity & Motion Enhancements === */
+@keyframes survey-step-to-left {
+  to {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+}
+
+@keyframes survey-step-from-right {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+
+@keyframes survey-step-to-right {
+  to {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+
+@keyframes survey-step-from-left {
+  from {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+}
+
+@keyframes auth-error-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes auth-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .public-survey-step-card {
+    view-transition-name: survey-step-card;
+  }
+
+  ::view-transition-group(root) {
+    animation: none;
+  }
+
+  ::view-transition-group(survey-step-card) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    animation-fill-mode: both;
+  }
+
+  html:active-view-transition-type(forward)::view-transition-old(survey-step-card) {
+    animation: survey-step-to-left 220ms ease-in both;
+  }
+
+  html:active-view-transition-type(forward)::view-transition-new(survey-step-card) {
+    animation: survey-step-from-right 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  html:active-view-transition-type(backward)::view-transition-old(survey-step-card) {
+    animation: survey-step-to-right 220ms ease-in both;
+  }
+
+  html:active-view-transition-type(backward)::view-transition-new(survey-step-card) {
+    animation: survey-step-from-left 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .auth-shake {
+    animation: auth-error-shake 340ms ease-out both;
+  }
+
+  .auth-form-panel {
+    animation: auth-panel-enter 220ms ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root),
+  ::view-transition-group(survey-step-card) {
+    animation: none !important;
+  }
+}
+
+/* Hover, keyboard-focus, and touch-friendly progressive reveal for card actions */
+@media (hover: hover) {
+  .builder-card-quick-actions,
+  .dashboard-card-copy {
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+
+  .builder-question-card:hover .builder-card-quick-actions,
+  .builder-question-card:focus-within .builder-card-quick-actions,
+  .builder-question-card.is-selected .builder-card-quick-actions,
+  .dashboard-card:hover .dashboard-card-copy,
+  .dashboard-card:focus-within .dashboard-card-copy,
+  .dashboard-card-copy:has([data-copied]),
+  .dashboard-card-copy:has([data-failed]) {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .builder-card-quick-actions,
+  .dashboard-card-copy {
+    opacity: 1;
+  }
+}

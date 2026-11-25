@@ -19,6 +19,7 @@ import {
 import { AppShell } from '../../components/layout/AppShell';
 import { Spinner } from '../../components/ui/Spinner';
 import { Switch } from '../../components/ui/Switch';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Dropdown, DropdownItem } from '../../components/ui/Dropdown';
 import { Survey, Question, QuestionType, OptionItem } from '../../types';
 import { useToast } from '../../components/ui/useToast';
@@ -58,8 +59,13 @@ export const FormBuilderPage: React.FC = () => {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [reorderAnnouncement, setReorderAnnouncement] = useState('');
+  const [pendingTypeChange, setPendingTypeChange] = useState<{ id: string; newType: QuestionType } | null>(null);
+  const [isUnpublishConfirmOpen, setIsUnpublishConfirmOpen] = useState(false);
 
   const recentlyDeletedRef = useRef<{ question: Question; index: number } | null>(null);
+  const dragHandleRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     api
@@ -80,7 +86,6 @@ export const FormBuilderPage: React.FC = () => {
 
   const selectedQuestion = survey?.questions[selectedIndex];
 
-  // The single updateQuestion action that updates immutably and marks dirty
   const updateQuestion = (id: string, patch: Partial<Question>) => {
     setSurvey((current) => {
       if (!current) return current;
@@ -171,7 +176,7 @@ export const FormBuilderPage: React.FC = () => {
     addToast('Question duplicated', 'success');
   };
 
-  const moveQuestion = (from: number, to: number) => {
+  const moveQuestion = (from: number, to: number, focusHandle = false) => {
     if (!survey || from === to || to < 0 || to >= survey.questions.length) return;
     const questions = [...survey.questions];
     const [item] = questions.splice(from, 1);
@@ -180,22 +185,19 @@ export const FormBuilderPage: React.FC = () => {
       questions: questions.map((q, index) => ({ ...q, order: index })),
     });
     setSelectedIndex(to);
+    setReorderAnnouncement(`Moved question to position ${to + 1} of ${questions.length}`);
+    window.setTimeout(() => setReorderAnnouncement(''), 2000);
+    if (focusHandle) {
+      window.requestAnimationFrame(() => dragHandleRefs.current[to]?.focus());
+    }
   };
 
-  const changeQuestionType = (id: string, newType: QuestionType) => {
+  const applyQuestionTypeChange = (id: string, newType: QuestionType) => {
     if (!survey) return;
     const currentQ = survey.questions.find((q) => q.id === id);
     if (!currentQ) return;
 
-    const isCurrentChoice = ['single_choice', 'multi_choice', 'dropdown', 'multiple_choice', 'checkboxes'].includes(
-      currentQ.type
-    );
     const isNewChoice = ['single_choice', 'multi_choice', 'dropdown', 'multiple_choice', 'checkboxes'].includes(newType);
-
-    if (isCurrentChoice && !isNewChoice && currentQ.options && currentQ.options.length > 0) {
-      const confirmSwitch = window.confirm('Switching type will remove your answer options. Continue?');
-      if (!confirmSwitch) return;
-    }
 
     const patch: Partial<Question> = {
       type: newType,
@@ -230,6 +232,24 @@ export const FormBuilderPage: React.FC = () => {
     }
 
     updateQuestion(id, patch);
+  };
+
+  const changeQuestionType = (id: string, newType: QuestionType) => {
+    if (!survey) return;
+    const currentQ = survey.questions.find((q) => q.id === id);
+    if (!currentQ) return;
+
+    const isCurrentChoice = ['single_choice', 'multi_choice', 'dropdown', 'multiple_choice', 'checkboxes'].includes(
+      currentQ.type
+    );
+    const isNewChoice = ['single_choice', 'multi_choice', 'dropdown', 'multiple_choice', 'checkboxes'].includes(newType);
+
+    if (isCurrentChoice && !isNewChoice && currentQ.options && currentQ.options.length > 0) {
+      setPendingTypeChange({ id, newType });
+      return;
+    }
+
+    applyQuestionTypeChange(id, newType);
   };
 
   const saveDraft = useCallback(async () => {
@@ -275,7 +295,6 @@ export const FormBuilderPage: React.FC = () => {
   const publish = async () => {
     if (!survey) return;
 
-    // Strict validation on Publish
     const problems: { msg: string; qIndex?: number }[] = [];
 
     if (!survey.title.trim()) {
@@ -333,8 +352,8 @@ export const FormBuilderPage: React.FC = () => {
     }
   };
 
-  const unpublish = async () => {
-    if (!survey || !window.confirm('Unpublish this survey? Respondents will no longer be able to answer it.')) return;
+  const confirmUnpublish = async () => {
+    if (!survey) return;
     setIsUnpublishing(true);
     try {
       const res = await api.post(`/surveys/${survey._id}/unpublish`);
@@ -344,6 +363,7 @@ export const FormBuilderPage: React.FC = () => {
       addToast(error.response?.data?.error || 'Failed to unpublish survey', 'error');
     } finally {
       setIsUnpublishing(false);
+      setIsUnpublishConfirmOpen(false);
     }
   };
 
@@ -362,7 +382,7 @@ export const FormBuilderPage: React.FC = () => {
       survey={survey}
       onPublish={publish}
       isPublishing={isPublishing}
-      onUnpublish={unpublish}
+      onUnpublish={() => setIsUnpublishConfirmOpen(true)}
       isUnpublishing={isUnpublishing}
       isDirty={isDirty}
       saveState={saveState}
@@ -371,6 +391,9 @@ export const FormBuilderPage: React.FC = () => {
       onSaveDraft={saveDraft}
     >
       <div className="builder-page">
+        <div aria-live="polite" className="sr-only">
+          {reorderAnnouncement}
+        </div>
         <div className="builder-columns">
           {/* Add Question Palette (Left sidebar) */}
           <aside className="builder-add-panel">
@@ -378,7 +401,12 @@ export const FormBuilderPage: React.FC = () => {
             <p>Choose a question type to add it to your survey.</p>
             <div className="builder-type-list">
               {questionTypes.map(({ type, label, icon: Icon, displayType }) => (
-                <button key={label} type="button" onClick={() => addQuestion(type, displayType)}>
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => addQuestion(type, displayType)}
+                  className="transition-transform active:scale-[0.98]"
+                >
                   <Icon className="h-4 w-4" />
                   {label}
                 </button>
@@ -399,6 +427,9 @@ export const FormBuilderPage: React.FC = () => {
 
             {survey.questions.map((question, index) => {
               const isSelected = index === selectedIndex;
+              const isDragged = draggedIndex === index;
+              const isDropBefore = draggedIndex !== null && dragOverIndex === index && draggedIndex > index;
+              const isDropAfter = draggedIndex !== null && dragOverIndex === index && draggedIndex < index;
               const meta = getQuestionType(question.type, question.displayType);
               const Icon = meta?.icon || Type;
 
@@ -408,26 +439,51 @@ export const FormBuilderPage: React.FC = () => {
                   id={`question-card-${question.id}`}
                   draggable
                   onDragStart={() => setDraggedIndex(index)}
-                  onDragOver={(event) => event.preventDefault()}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (dragOverIndex !== index) setDragOverIndex(index);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedIndex(null);
+                    setDragOverIndex(null);
+                  }}
                   onDrop={() => {
                     if (draggedIndex !== null) moveQuestion(draggedIndex, index);
                     setDraggedIndex(null);
+                    setDragOverIndex(null);
                   }}
                   onClick={() => setSelectedIndex(index)}
-                  className={`builder-question-card ${isSelected ? 'is-selected ring-2 ring-blue-500' : ''}`}
+                  className={`builder-question-card group relative transition-all ${
+                    isSelected ? 'is-selected ring-2 ring-blue-500' : ''
+                  } ${isDragged ? 'opacity-50 scale-[0.99]' : ''} ${
+                    isDropBefore ? 'border-t-4 border-t-[#3b62c4]' : isDropAfter ? 'border-b-4 border-b-[#3b62c4]' : ''
+                  }`}
                 >
                   <div className="builder-question-top">
                     <button
+                      ref={(el) => {
+                        dragHandleRefs.current[index] = el;
+                      }}
                       type="button"
-                      className="builder-drag-handle"
-                      aria-label={`Reorder question ${index + 1}`}
+                      className="builder-drag-handle select-none touch-none rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b62c4]"
+                      aria-label={`Reorder question ${index + 1}. Press Alt + Up or Down arrow to move`}
+                      title="Drag or press Alt + Up/Down to reorder"
                       onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => {
+                        if (e.altKey && e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          moveQuestion(index, index - 1, true);
+                        } else if (e.altKey && e.key === 'ArrowDown') {
+                          e.preventDefault();
+                          moveQuestion(index, index + 1, true);
+                        }
+                      }}
                     >
                       <GripVertical className="h-5 w-5" />
                     </button>
                     <span className="builder-number">{index + 1}</span>
 
-                    <div className="flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
+                    <div className="min-w-0 flex-1" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center">
                         <input
                           value={question.title}
@@ -437,7 +493,7 @@ export const FormBuilderPage: React.FC = () => {
                           className="w-full border-0 bg-transparent text-[16px] font-extrabold text-[#14214a] outline-none placeholder:text-slate-400 focus:ring-0"
                         />
                         {question.required && (
-                          <span className="text-red-500 font-extrabold ml-1 text-sm select-none" title="Required question">
+                          <span className="ml-1 select-none text-sm font-extrabold text-red-500" title="Required question">
                             *
                           </span>
                         )}
@@ -448,9 +504,30 @@ export const FormBuilderPage: React.FC = () => {
                           onChange={(event) => updateQuestion(question.id, { description: event.target.value })}
                           placeholder="Add a description or instructions (optional)"
                           aria-label={`Question ${index + 1} description`}
-                          className="w-full mt-1 border-0 bg-transparent text-xs text-slate-500 outline-none placeholder:text-slate-400 focus:ring-0"
+                          className="mt-1 w-full border-0 bg-transparent text-xs text-slate-500 outline-none placeholder:text-slate-400 focus:ring-0"
                         />
                       )}
+                    </div>
+
+                    <div className="builder-card-quick-actions flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => duplicateQuestion(index)}
+                        aria-label={`Duplicate question ${index + 1}`}
+                        title="Duplicate question"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#eef2fa] hover:text-[#3b62c4] active:scale-95"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeQuestion(index)}
+                        aria-label={`Delete question ${index + 1}`}
+                        title="Delete question"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 active:scale-95"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
 
                     <span className="builder-type-pill shrink-0">
@@ -493,7 +570,6 @@ export const FormBuilderPage: React.FC = () => {
                     </Dropdown>
                   </div>
 
-                  {/* Render QuestionEditor when card is selected, QuestionPreview when unselected */}
                   {isSelected ? (
                     <QuestionEditor
                       question={question}
@@ -508,7 +584,7 @@ export const FormBuilderPage: React.FC = () => {
 
             <button
               type="button"
-              className="builder-dropzone"
+              className="builder-dropzone transition-transform active:scale-[0.99]"
               onClick={() => addQuestion('single_choice')}
             >
               <Plus className="h-5 w-5" />
@@ -569,7 +645,7 @@ export const FormBuilderPage: React.FC = () => {
 
                 <button
                   type="button"
-                  className="builder-delete-button"
+                  className="builder-delete-button transition-transform active:scale-[0.98]"
                   onClick={() => removeQuestion(selectedIndex)}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -582,6 +658,30 @@ export const FormBuilderPage: React.FC = () => {
           </aside>
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={!!pendingTypeChange}
+        onClose={() => setPendingTypeChange(null)}
+        onConfirm={() => {
+          if (pendingTypeChange) applyQuestionTypeChange(pendingTypeChange.id, pendingTypeChange.newType);
+          setPendingTypeChange(null);
+        }}
+        title="Change question type?"
+        description="Switching to this question type will remove your existing answer options."
+        confirmText="Switch type"
+        isDestructive
+      />
+
+      <ConfirmDialog
+        isOpen={isUnpublishConfirmOpen}
+        onClose={() => setIsUnpublishConfirmOpen(false)}
+        onConfirm={confirmUnpublish}
+        title="Unpublish survey?"
+        description="Respondents with the survey link will no longer be able to submit responses until you publish again."
+        confirmText="Unpublish"
+        isDestructive
+        isLoading={isUnpublishing}
+      />
     </AppShell>
   );
 };

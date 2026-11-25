@@ -18,7 +18,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ children, variant = 'log
       <div className="auth-layout relative z-10 w-full">
         <aside className="auth-visual-panel">
           <div className="relative z-10 flex h-full flex-col">
-            <div className="flex items-center justify-end w-full">
+            <div className="flex w-full items-center justify-end">
               <div className="flex items-center gap-2.5">
                 <LunarLogo size="sm" imageClassName="brightness-0 invert" showText={false} />
                 <span className="text-lg font-extrabold tracking-tight text-white">Lunar</span>
@@ -27,7 +27,11 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ children, variant = 'log
 
             <div className="auth-brand-content">
               <div className="auth-mascot-wrap self-start" aria-hidden="true">
-                <img src="/favicon.png" alt="" className="auth-mascot" />
+                <img
+                  src="/favicon.png"
+                  alt=""
+                  className="auth-mascot transition-transform duration-300 ease-out hover:scale-105 hover:-rotate-2"
+                />
               </div>
               <h1 className="auth-visual-title">
                 {variant === 'login' ? <>Turn questions into <span>clear direction.</span></> : headline}
@@ -37,9 +41,9 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ children, variant = 'log
               </p>
             </div>
             <div className="auth-feature-row">
-              <span>Build fast</span>
-              <span>Get insights</span>
-              <span>Your data is safe</span>
+              <span className="transition-colors duration-150 hover:border-white/45 hover:bg-white/10">Build fast</span>
+              <span className="transition-colors duration-150 hover:border-white/45 hover:bg-white/10">Get insights</span>
+              <span className="transition-colors duration-150 hover:border-white/45 hover:bg-white/10">Your data is safe</span>
             </div>
           </div>
         </aside>

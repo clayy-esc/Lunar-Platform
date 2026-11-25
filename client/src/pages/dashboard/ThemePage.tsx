@@ -41,6 +41,8 @@ export const ThemePage: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [selectedPalette, setSelectedPalette] = useState('lunar-navy');
+  const [previewQuestionIdx, setPreviewQuestionIdx] = useState(0);
+  const [previewAnswers, setPreviewAnswers] = useState<Record<string, string>>({ sample: 'Very satisfied' });
   const [theme, setTheme] = useState<ThemeDraft>({
     primaryColor: '#3B62C4',
     backgroundColor: '#F4F6FD',
@@ -124,6 +126,21 @@ export const ThemePage: React.FC = () => {
     }
   };
 
+  const totalQuestions = Math.max(survey?.questions.length || 0, 1);
+  const clampedIdx = Math.min(previewQuestionIdx, totalQuestions - 1);
+  const previewQuestion = survey?.questions[clampedIdx];
+  const previewKey = previewQuestion?.id || 'sample';
+  const previewOptions = useMemo(() => {
+    if (!previewQuestion) return ['Very satisfied', 'Satisfied'];
+    if (previewQuestion.displayType === 'yes_no' || previewQuestion.type === 'yes_no') {
+      return [previewQuestion.yesNo?.yesLabel || 'Yes', previewQuestion.yesNo?.noLabel || 'No'];
+    }
+    const opts = (previewQuestion.options || [])
+      .map((o) => (typeof o === 'string' ? o : o.label))
+      .filter(Boolean);
+    return opts.length > 0 ? opts.slice(0, 3) : ['Very satisfied', 'Satisfied'];
+  }, [previewQuestion]);
+
   if (isLoading || !survey) {
     return (
       <AppShell>
@@ -149,6 +166,7 @@ export const ThemePage: React.FC = () => {
   };
 
   const previewRadius = theme.roundness === 'sharp' ? '4px' : theme.roundness === 'pill' ? '28px' : '16px';
+  const previewElementRadius = theme.roundness === 'sharp' ? '4px' : theme.roundness === 'pill' ? '9999px' : '12px';
   const previewAlign = theme.descriptionAlignment === 'right' ? 'right' : (theme.descriptionAlignment === 'justified' ? 'justify' : 'left');
   const previewAlignLast = previewAlign === 'right' ? 'right' : (previewAlign === 'justify' ? 'left' : 'auto');
 
@@ -156,9 +174,12 @@ export const ThemePage: React.FC = () => {
     fontFamily: FONT_STACKS[theme.fontFamily] ?? `'${theme.fontFamily}', 'Helvetica Neue', Arial, sans-serif`,
     backgroundColor: theme.backgroundColor,
     ['--theme-accent' as string]: theme.primaryColor,
-    ['--theme-radius' as string]: previewRadius,
+    ['--theme-radius' as string]: previewElementRadius,
     ['--description-align' as string]: previewAlign,
   } as React.CSSProperties;
+
+  const activeSelection = previewAnswers[previewKey] ?? previewOptions[0];
+  const previewProgressPct = Math.round(((clampedIdx + 1) / totalQuestions) * 100);
 
   return (
     <AppShell survey={survey}>
@@ -295,7 +316,7 @@ export const ThemePage: React.FC = () => {
             <div className="theme-preview-toolbar">
               <div>
                 <h2>Live preview</h2>
-                <p>Respondent view</p>
+                <p>Interactive respondent view</p>
               </div>
               <div className="theme-device-toggle">
                 <button
@@ -315,16 +336,18 @@ export const ThemePage: React.FC = () => {
               </div>
             </div>
             <div className={`theme-preview-canvas ${previewMode}`} style={previewStyle}>
-              <div className="theme-preview-survey" style={{ borderRadius: previewRadius }}>
+              <div className="theme-preview-survey transition-all duration-200" style={{ borderRadius: previewRadius }}>
                 <div className="theme-preview-brand">
                   <img src="/survey-owl.png" alt="Lunar" />
                   <strong>Lunar</strong>
                   <span>✓ Secure response</span>
                 </div>
                 <div className="theme-preview-intro mb-2">
-                  <h4 className="text-xs font-bold text-[#14214a] leading-tight mb-1 text-left">{survey.title || 'Survey Title'}</h4>
+                  <h4 className="mb-1 text-left text-xs font-bold leading-tight text-[#14214a]">
+                    {survey.title || 'Survey Title'}
+                  </h4>
                   <p
-                    className="text-[11px] text-[#5a6585] leading-relaxed"
+                    className="text-[11px] leading-relaxed text-[#5a6585]"
                     style={{
                       textAlign: previewAlign,
                       textAlignLast: previewAlignLast,
@@ -336,15 +359,67 @@ export const ThemePage: React.FC = () => {
                   </p>
                 </div>
                 <div className="theme-preview-progress">
-                  <span style={{ width: '42%', backgroundColor: theme.primaryColor }} />
+                  <span
+                    className="transition-all duration-300"
+                    style={{ width: `${previewProgressPct}%`, backgroundColor: theme.primaryColor }}
+                  />
                 </div>
-                <small style={{ color: theme.primaryColor }}>Question 1 of {Math.max(survey.questions.length, 1)}</small>
-                <h3>{survey.questions[0]?.title || 'How did you hear about us?'}</h3>
-                <div className="theme-preview-option is-selected" style={{ borderColor: theme.primaryColor, backgroundColor: `${theme.primaryColor}14` }}>
-                  Very satisfied <span style={{ backgroundColor: theme.primaryColor }}>✓</span>
+                <small style={{ color: theme.primaryColor }}>
+                  Question {clampedIdx + 1} of {totalQuestions}
+                </small>
+                <h3>{previewQuestion?.title || 'How did you hear about us?'}</h3>
+                <div className="space-y-2">
+                  {previewOptions.map((optionLabel) => {
+                    const isSelected = activeSelection === optionLabel;
+                    return (
+                      <button
+                        key={optionLabel}
+                        type="button"
+                        onClick={() =>
+                          setPreviewAnswers((prev) => ({ ...prev, [previewKey]: optionLabel }))
+                        }
+                        className={`theme-preview-option w-full cursor-pointer text-left transition-all active:scale-[0.98] ${
+                          isSelected ? 'is-selected' : 'bg-white hover:border-[#b8c8ed]'
+                        }`}
+                        style={{
+                          borderRadius: previewElementRadius,
+                          ...(isSelected
+                            ? { borderColor: theme.primaryColor, backgroundColor: `${theme.primaryColor}14` }
+                            : {}),
+                        }}
+                      >
+                        <span className="truncate pr-2" style={{ color: '#14214a' }}>{optionLabel}</span>
+                        <span style={isSelected ? { backgroundColor: theme.primaryColor, color: '#ffffff' } : undefined}>
+                          {isSelected ? '✓' : '○'}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <div className="theme-preview-option">Satisfied <span>○</span></div>
-                <button type="button" className="theme-preview-next">Next</button>
+                <div className="mt-5 flex items-center justify-between gap-2">
+                  {totalQuestions > 1 && clampedIdx > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewQuestionIdx((idx) => Math.max(0, idx - 1))}
+                      className="rounded-full border border-[#e3e8f6] bg-white px-3.5 py-2 text-[11px] font-bold text-[#465477] transition-all hover:bg-[#f4f6fd] active:scale-95"
+                      style={{ borderRadius: previewElementRadius }}
+                    >
+                      Back
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewQuestionIdx((idx) => (idx + 1 >= totalQuestions ? 0 : idx + 1))
+                    }
+                    className="theme-preview-next cursor-pointer transition-transform active:scale-95"
+                    style={{ margin: 0, borderRadius: previewElementRadius }}
+                  >
+                    {clampedIdx + 1 >= totalQuestions && totalQuestions > 1 ? 'Restart' : 'Next'}
+                  </button>
+                </div>
               </div>
             </div>
           </aside>

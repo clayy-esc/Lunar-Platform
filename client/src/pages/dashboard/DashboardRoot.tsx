@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
+import { CopyButton } from '../../components/ui/CopyButton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Spinner } from '../../components/ui/Spinner';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -25,6 +26,7 @@ export const DashboardRoot: React.FC = () => {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { addToast } = useToast();
 
@@ -42,6 +44,19 @@ export const DashboardRoot: React.FC = () => {
   }, [addToast]);
 
   useEffect(() => { fetchSurveys(); }, [fetchSurveys]);
+
+  useEffect(() => {
+    const handleKeyShortcut = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', handleKeyShortcut);
+    return () => window.removeEventListener('keydown', handleKeyShortcut);
+  }, []);
 
   const handleCreate = async () => {
     setIsCreating(true);
@@ -136,7 +151,13 @@ export const DashboardRoot: React.FC = () => {
               <label className="relative">
                 <span className="sr-only">Search surveys</span>
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b7699]" />
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search surveys" className="h-10 w-full rounded-xl border border-[#e3e8f6] bg-white pl-9 pr-3 text-sm text-[#14214a] outline-none focus:border-[#3b62c4] focus:ring-3 focus:ring-[#3b62c4]/15 sm:w-52" />
+                <input
+                  ref={searchInputRef}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search surveys (/)"
+                  className="h-10 w-full rounded-xl border border-[#e3e8f6] bg-white pl-9 pr-3 text-sm text-[#14214a] outline-none focus:border-[#3b62c4] focus:ring-3 focus:ring-[#3b62c4]/15 sm:w-52"
+                />
               </label>
               <label>
                 <span className="sr-only">Filter surveys by status</span>
@@ -158,31 +179,43 @@ export const DashboardRoot: React.FC = () => {
             <div className="rounded-2xl border border-dashed border-[#cbd5ee] bg-white px-6 py-12 text-center text-sm font-semibold text-[#6b7699]">No surveys match those filters.</div>
           ) : (
             <div className="dashboard-grid grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {filteredSurveys.map((survey) => (
-                <Card key={survey._id} className="dashboard-card group relative flex cursor-pointer flex-col overflow-visible" onClick={() => navigate(`/dashboard/${survey._id}/builder`)}>
-                  <div className={`h-1 w-full rounded-t-2xl ${survey.status === 'published' ? 'bg-[#1f9d6a]' : 'bg-[#fdb92b]'}`} />
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <CardTitle className="line-clamp-1 flex-1 text-lg" title={survey.title}>{survey.title}</CardTitle>
-                      <div onClick={(event) => event.stopPropagation()}>
-                        <Dropdown trigger={<button type="button" aria-label={`More actions for ${survey.title}`} className="rounded-lg p-2 text-[#6b7699] hover:bg-[#eef2fa]"><MoreHorizontal className="h-5 w-5" /></button>}>
-                          <DropdownItem onClick={() => navigate(`/dashboard/${survey._id}/builder`)}><Pencil className="mr-2 inline h-4 w-4" />Edit</DropdownItem>
-                          <DropdownItem onClick={() => handleDuplicate(survey)}><Copy className="mr-2 inline h-4 w-4" />Duplicate</DropdownItem>
-                          <DropdownItem destructive onClick={() => setDeleteId(survey._id)}><Trash2 className="mr-2 inline h-4 w-4" />Delete</DropdownItem>
-                        </Dropdown>
+              {filteredSurveys.map((survey) => {
+                const liveLink = survey.publicSlug ? `${window.location.origin}/s/${survey.publicSlug}` : '';
+                return (
+                  <Card key={survey._id} className="dashboard-card group relative flex cursor-pointer flex-col overflow-visible" onClick={() => navigate(`/dashboard/${survey._id}/builder`)}>
+                    <div className={`h-1 w-full rounded-t-2xl ${survey.status === 'published' ? 'bg-[#1f9d6a]' : 'bg-[#fdb92b]'}`} />
+                    <CardHeader className="pb-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <CardTitle className="line-clamp-1 flex-1 text-lg" title={survey.title}>{survey.title}</CardTitle>
+                        <div className="flex items-center gap-1" onClick={(event) => event.stopPropagation()}>
+                          {survey.status === 'published' && liveLink && (
+                            <div className="dashboard-card-copy">
+                              <CopyButton
+                                value={liveLink}
+                                ariaLabel={`Copy live link for ${survey.title}`}
+                                onCopySuccess={() => addToast('Survey link copied', 'success')}
+                              />
+                            </div>
+                          )}
+                          <Dropdown trigger={<button type="button" aria-label={`More actions for ${survey.title}`} className="rounded-lg p-2 text-[#6b7699] hover:bg-[#eef2fa]"><MoreHorizontal className="h-5 w-5" /></button>}>
+                            <DropdownItem onClick={() => navigate(`/dashboard/${survey._id}/builder`)}><Pencil className="mr-2 inline h-4 w-4" />Edit</DropdownItem>
+                            <DropdownItem onClick={() => handleDuplicate(survey)}><Copy className="mr-2 inline h-4 w-4" />Duplicate</DropdownItem>
+                            <DropdownItem destructive onClick={() => setDeleteId(survey._id)}><Trash2 className="mr-2 inline h-4 w-4" />Delete</DropdownItem>
+                          </Dropdown>
+                        </div>
                       </div>
+                      <CardDescription className="line-clamp-2 min-h-10 text-xs">{survey.description || <span className="text-[#98a2b8]">No description yet. <button type="button" className="font-bold text-[#3b62c4] hover:underline" onClick={(event) => { event.stopPropagation(); navigate(`/dashboard/${survey._id}/builder`); }}>Add</button></span>}</CardDescription>
+                    </CardHeader>
+                    <div className="mx-6 mb-5 flex items-center gap-2 border-t border-[#e3e8f6] pt-4 text-[11px] font-semibold text-[#6b7699]">
+                      <span>{survey.questions?.length || 0} questions</span><span className="h-1 w-1 rounded-full bg-[#b8c3ee]" /><span>{(Number(survey.responseCount) || 0).toLocaleString()} responses</span>
                     </div>
-                    <CardDescription className="line-clamp-2 min-h-10 text-xs">{survey.description || <span className="text-[#98a2b8]">No description yet. <button type="button" className="font-bold text-[#3b62c4] hover:underline" onClick={(event) => { event.stopPropagation(); navigate(`/dashboard/${survey._id}/builder`); }}>Add</button></span>}</CardDescription>
-                  </CardHeader>
-                  <div className="mx-6 mb-5 flex items-center gap-2 border-t border-[#e3e8f6] pt-4 text-[11px] font-semibold text-[#6b7699]">
-                    <span>{survey.questions?.length || 0} questions</span><span className="h-1 w-1 rounded-full bg-[#b8c3ee]" /><span>{(Number(survey.responseCount) || 0).toLocaleString()} responses</span>
-                  </div>
-                  <CardContent className="mt-auto flex items-center justify-between pb-6 pt-0">
-                    <div className="flex items-center text-xs font-semibold text-[#6b7699]"><Clock3 className="mr-1.5 h-3.5 w-3.5" />{new Date(survey.updatedAt).toLocaleDateString()}</div>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${survey.status === 'published' ? 'bg-[#edf8f1] text-[#1f9d6a]' : 'bg-[#fff6dd] text-[#a66b00]'}`}>{survey.status === 'published' ? 'Published' : 'Draft'}</span>
-                  </CardContent>
-                </Card>
-              ))}
+                    <CardContent className="mt-auto flex items-center justify-between pb-6 pt-0">
+                      <div className="flex items-center text-xs font-semibold text-[#6b7699]"><Clock3 className="mr-1.5 h-3.5 w-3.5" />{new Date(survey.updatedAt).toLocaleDateString()}</div>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${survey.status === 'published' ? 'bg-[#edf8f1] text-[#1f9d6a]' : 'bg-[#fff6dd] text-[#a66b00]'}`}>{survey.status === 'published' ? 'Published' : 'Draft'}</span>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </section>

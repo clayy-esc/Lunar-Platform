@@ -20,6 +20,7 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({ question, onUpda
 
   const [announcement, setAnnouncement] = useState('');
   const [draggedOptionIdx, setDraggedOptionIdx] = useState<number | null>(null);
+  const [dragOverOptionIdx, setDragOverOptionIdx] = useState<number | null>(null);
   const optionInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const options: OptionItem[] = (question.options || []).map((opt) =>
@@ -155,17 +156,31 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({ question, onUpda
                   key={opt.id}
                   draggable
                   onDragStart={() => setDraggedOptionIdx(idx)}
-                  onDragOver={(e) => e.preventDefault()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragOverOptionIdx !== idx) setDragOverOptionIdx(idx);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedOptionIdx(null);
+                    setDragOverOptionIdx(null);
+                  }}
                   onDrop={() => {
                     if (draggedOptionIdx !== null) moveOption(draggedOptionIdx, idx);
                     setDraggedOptionIdx(null);
+                    setDragOverOptionIdx(null);
                   }}
-                  className="group flex flex-col rounded-xl border border-transparent p-1 transition-all hover:bg-slate-50 focus-within:bg-slate-50"
+                  className={`group flex flex-col rounded-xl border p-1 transition-all hover:bg-slate-50 focus-within:bg-slate-50 ${
+                    draggedOptionIdx === idx
+                      ? 'border-transparent opacity-50'
+                      : draggedOptionIdx !== null && dragOverOptionIdx === idx
+                        ? 'border-[#3b62c4] bg-blue-50/40'
+                        : 'border-transparent'
+                  }`}
                 >
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      className="cursor-grab text-slate-300 hover:text-slate-600 active:cursor-grabbing p-1"
+                      className="builder-option-handle cursor-grab select-none touch-none rounded p-1 text-slate-300 hover:text-slate-600 active:cursor-grabbing"
                       aria-label={`Drag to reorder option ${idx + 1}`}
                       tabIndex={-1}
                     >

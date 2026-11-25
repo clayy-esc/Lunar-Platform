@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BarChart3, Clock3, Copy, Download, FileDown, Percent, Send, Users } from 'lucide-react';
+import { BarChart3, Clock3, Copy, Download, FileDown, ListOrdered, Percent, RefreshCw, Send, Users } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AppShell } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
@@ -46,27 +46,38 @@ export const AnalyticsPage: React.FC = () => {
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [range, setRange] = useState(30);
   const chartRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [surveyResponse, analyticsResponse] = await Promise.all([
-          api.get(`/surveys/${surveyId}`),
-          api.get(`/surveys/${surveyId}/analytics`),
-        ]);
-        setSurvey(surveyResponse.data.survey);
-        setAnalytics(analyticsResponse.data);
-      } catch (error: any) {
-        addToast(error.response?.data?.error || 'Failed to load analytics', 'error');
-        if (error.response?.status === 404) navigate('/dashboard');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    void fetchData();
+  const loadAnalytics = useCallback(async () => {
+    try {
+      const [surveyResponse, analyticsResponse] = await Promise.all([
+        api.get(`/surveys/${surveyId}`),
+        api.get(`/surveys/${surveyId}/analytics`),
+      ]);
+      setSurvey(surveyResponse.data.survey);
+      setAnalytics(analyticsResponse.data);
+    } catch (error: any) {
+      addToast(error.response?.data?.error || 'Failed to load analytics', 'error');
+      if (error.response?.status === 404) navigate('/dashboard');
+    } finally {
+      setIsLoading(false);
+    }
   }, [addToast, navigate, surveyId]);
+
+  useEffect(() => {
+    void loadAnalytics();
+  }, [loadAnalytics]);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await loadAnalytics();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const responseTrend = useMemo(() => {
     if (!analytics?.responseOverTime) return [];
@@ -122,7 +133,14 @@ export const AnalyticsPage: React.FC = () => {
       <div className="analytics-page">
         <div className="analytics-page-heading">
           <div><h2>Analytics</h2><p>See how people are answering.</p></div>
-          <div className="analytics-actions"><Button variant="outline" onClick={exportChart}><Download className="mr-2 h-4 w-4" />Export chart</Button><Button variant="outline" onClick={exportCsv}><FileDown className="mr-2 h-4 w-4" />Export CSV</Button></div>
+          <div className="analytics-actions">
+            <Button variant="outline" onClick={() => void handleRefresh()} disabled={isRefreshing}>
+              <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+              {isRefreshing ? 'Refreshing…' : 'Refresh'}
+            </Button>
+            <Button variant="outline" onClick={exportChart}><Download className="mr-2 h-4 w-4" />Export chart</Button>
+            <Button variant="outline" onClick={exportCsv}><FileDown className="mr-2 h-4 w-4" />Export CSV</Button>
+          </div>
         </div>
 
         {!hasResponses ? (
@@ -157,9 +175,97 @@ export const AnalyticsPage: React.FC = () => {
 const StatCard: React.FC<{ icon: React.ElementType; label: string; value: string | null; helper?: string; title?: string; tint: 'blue' | 'green' | 'amber' | 'violet' }> = ({ icon: Icon, label, value, helper, title, tint }) => <Card className={`analytics-stat-card analytics-stat-card-${tint}`}><CardContent className="analytics-stat-content"><span className="analytics-stat-icon" aria-hidden="true"><Icon /></span><div className="analytics-stat-body"><strong className={value === null ? 'analytics-stat-empty' : ''} aria-label={value === null ? 'No data yet' : undefined} title={title}>{value ?? '–'}</strong><span className="analytics-stat-label">{label}</span>{helper && <small>{helper}</small>}</div></CardContent></Card>;
 
 const QuestionCard: React.FC<{ question: AnalyticsData['questions'][number]; index: number }> = ({ question, index }) => {
+  const [viewMode, setViewMode] = useState<'chart' | 'breakdown'>('chart');
   const items = Array.isArray(question.data) ? question.data : [];
   const isText = ['short_text', 'long_text'].includes(question.type);
   const isRating = ['rating', 'linear_scale', 'number'].includes(question.type);
   const average = (question.data as any)?.mean ?? (question.data as any)?.average;
-  return <Card className="analytics-question-card"><CardHeader><div className="analytics-card-heading"><div><span className="analytics-question-number">Question {index + 1}</span><CardTitle>{question.title}</CardTitle></div><span className="analytics-question-count">{question.totalAnswers ?? items.reduce((sum: number, item: any) => sum + (item.count || 0), 0)} answers</span></div></CardHeader><CardContent>{isText ? <div className="analytics-word-list">{items.length ? items.slice(0, 8).map((item: any) => <span key={item.label}>{item.label}<b>{item.count}</b></span>) : <p className="analytics-muted">Text answers will appear here.</p>}</div> : isRating ? <div className="analytics-average"><strong>{average == null ? '—' : Number(average).toFixed(1)}</strong><span>Average score</span></div> : <ResponsiveContainer width="100%" height={220}><BarChart data={items} layout="vertical" margin={{ left: 8, right: 20 }}><CartesianGrid stroke="#e3e8f6" horizontal={false} /><XAxis type="number" allowDecimals={false} hide /><YAxis type="category" dataKey="label" width={130} tick={{ fontSize: 11, fill: '#465477' }} /><Tooltip contentStyle={{ borderRadius: 12, borderColor: '#e3e8f6' }} /><Bar dataKey="count" name="Responses" radius={[0, 6, 6, 0]}>{items.map((_, itemIndex) => <Cell key={itemIndex} fill={chartColors[itemIndex % chartColors.length]} />)}</Bar></BarChart></ResponsiveContainer>}</CardContent></Card>;
+  const totalCount = question.totalAnswers ?? items.reduce((sum: number, item: any) => sum + (item.count || 0), 0);
+
+  return (
+    <Card className="analytics-question-card">
+      <CardHeader>
+        <div className="analytics-card-heading">
+          <div>
+            <span className="analytics-question-number">Question {index + 1}</span>
+            <CardTitle>{question.title}</CardTitle>
+          </div>
+          <div className="flex items-center gap-2">
+            {!isText && !isRating && items.length > 0 && (
+              <div className="inline-flex rounded-lg border border-[#e3e8f6] bg-[#f8faff] p-0.5" role="group" aria-label="View mode">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('chart')}
+                  aria-label="Bar chart view"
+                  aria-pressed={viewMode === 'chart'}
+                  className={`rounded-md p-1.5 transition-colors ${viewMode === 'chart' ? 'bg-white text-[#3b62c4] shadow-2xs' : 'text-[#6b7699] hover:text-[#14214a]'}`}
+                >
+                  <BarChart3 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('breakdown')}
+                  aria-label="Breakdown table view"
+                  aria-pressed={viewMode === 'breakdown'}
+                  className={`rounded-md p-1.5 transition-colors ${viewMode === 'breakdown' ? 'bg-white text-[#3b62c4] shadow-2xs' : 'text-[#6b7699] hover:text-[#14214a]'}`}
+                >
+                  <ListOrdered className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+            <span className="analytics-question-count">{totalCount} answers</span>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {isText ? (
+          <div className="analytics-word-list">
+            {items.length ? items.slice(0, 8).map((item: any) => <span key={item.label}>{item.label}<b>{item.count}</b></span>) : <p className="analytics-muted">Text answers will appear here.</p>}
+          </div>
+        ) : isRating ? (
+          <div className="analytics-average">
+            <strong>{average == null ? '—' : Number(average).toFixed(1)}</strong>
+            <span>Average score</span>
+          </div>
+        ) : viewMode === 'breakdown' ? (
+          <div className="space-y-3 py-1">
+            {items.map((item: any, itemIndex: number) => {
+              const pct = item.percentage ?? (totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0);
+              return (
+                <div key={item.label || itemIndex} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#14214a]">
+                    <span className="truncate pr-3">{item.label}</span>
+                    <span className="shrink-0 tabular-nums text-[#465477]">
+                      {item.count} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#eef2fa]">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: chartColors[itemIndex % chartColors.length],
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={items} layout="vertical" margin={{ left: 8, right: 20 }}>
+              <CartesianGrid stroke="#e3e8f6" horizontal={false} />
+              <XAxis type="number" allowDecimals={false} hide />
+              <YAxis type="category" dataKey="label" width={130} tick={{ fontSize: 11, fill: '#465477' }} />
+              <Tooltip contentStyle={{ borderRadius: 12, borderColor: '#e3e8f6' }} />
+              <Bar dataKey="count" name="Responses" radius={[0, 6, 6, 0]}>
+                {items.map((_, itemIndex) => <Cell key={itemIndex} fill={chartColors[itemIndex % chartColors.length]} />)}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        )}
+      </CardContent>
+    </Card>
+  );
 };
