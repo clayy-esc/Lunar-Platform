@@ -546,7 +546,6 @@ export const PublicSurveyPage: React.FC = () => {
     return (
       <div className="public-survey-shell flex min-h-screen flex-col items-center justify-center p-4">
         <div className="public-survey-card public-survey-state-card w-full max-w-[620px] p-8 text-center sm:p-12">
-          <img src="/favicon.png" alt="Lunar owl" className="mx-auto mb-5 h-20 w-20 object-contain drop-shadow-md" />
           <h2 className="mb-2 text-2xl font-extrabold text-[#14214a]">
             {error === "This survey is currently closed." ? "This survey isn't accepting responses." : 'Survey unavailable'}
           </h2>
@@ -964,11 +963,6 @@ export const PublicSurveyPage: React.FC = () => {
       <div className="public-survey-shell flex min-h-screen items-center justify-center p-4 sm:p-6" style={themeStyle}>
         {configuredTheme.customCSS && <style>{configuredTheme.customCSS}</style>}
         <div className="public-survey-card public-survey-state-card w-full max-w-[620px] p-8 text-center sm:p-12">
-          <img
-            src="/survey-success-owl.png"
-            alt="Response completed"
-            className="mx-auto mb-6 h-36 w-36 object-contain drop-shadow-md"
-          />
           <div className="public-survey-badge mb-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold">
             <span>✓</span> Response completed
           </div>
@@ -996,8 +990,7 @@ export const PublicSurveyPage: React.FC = () => {
           {/* Brand Row */}
           <div className="mb-6 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <img src="/survey-owl.png" alt="Lunar mascot" className="h-9 w-9 object-contain drop-shadow-sm" />
-              <span className="text-[16px] font-bold tracking-tight text-[#14214a]">Lunar</span>
+              <span className="survey-wordmark">Lunar</span>
             </div>
             <span className="public-survey-secure-badge"><span aria-hidden="true">✓</span> Secure response</span>
           </div>

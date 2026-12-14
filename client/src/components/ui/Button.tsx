@@ -9,21 +9,21 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className = '', variant = 'primary', size = 'md', isLoading = false, children, disabled, ...props }, ref) => {
-    const baseStyles = 'glass-button inline-flex items-center justify-center rounded-full text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background active:scale-[0.98]';
+    const baseStyles = 'glass-button inline-flex items-center justify-center rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background';
     
     const variants = {
-      primary: 'bg-[#fdb92b] text-[#14214a] hover:bg-[#ffc84d] shadow-md shadow-[#fdb92b]/25 border border-[#fdb92b] ',
-      secondary: 'bg-white text-[#14214a] hover:bg-[#f4f6fd] border border-[#e3e8f6] shadow-xs',
-      ghost: 'hover:bg-[#eef1fa] hover:text-[#14214a] text-[#5d6985]',
-      danger: 'bg-[#d9534f] text-white hover:bg-[#bd4541] shadow-xs',
-      outline: 'border border-[#e3e8f6] bg-white hover:bg-[#f4f6fd] hover:border-[#b7c8f4] text-[#14214a] shadow-xs'
+      primary: 'border border-[#3159c7] bg-[#3159c7] text-white hover:bg-[#284aa9]',
+      secondary: 'border border-[#dfe3ea] bg-white text-[#242d3b] hover:bg-[#f7f8fa]',
+      ghost: 'text-[#596579] hover:bg-[#f0f2f5] hover:text-[#242d3b]',
+      danger: 'border border-[#c83d4d] bg-[#c83d4d] text-white hover:bg-[#ad3040]',
+      outline: 'border border-[#dfe3ea] bg-white text-[#242d3b] hover:border-[#c5ccd7] hover:bg-[#f7f8fa]'
     };
 
     const sizes = {
-      sm: 'h-9 px-4 text-xs',
-      md: 'h-10 py-2.5 px-5',
-      lg: 'h-12 px-8 text-base shadow-lg shadow-slate-950/20',
-      icon: 'h-10 w-10 p-0 rounded-full'
+      sm: 'h-9 px-3.5 text-xs',
+      md: 'h-10 px-4',
+      lg: 'h-11 px-5',
+      icon: 'h-9 w-9 p-0 rounded-lg'
     };
 
     const classes = `${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`;

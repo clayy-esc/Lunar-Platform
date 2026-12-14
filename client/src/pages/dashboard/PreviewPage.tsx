@@ -67,7 +67,7 @@ export const PreviewPage: React.FC = () => {
         <div className="h-full flex items-center justify-center"><Spinner size="lg" /></div>
       ) : (
         <div className="space-y-4">
-          <div className="flex items-end justify-between">
+          <div className="workspace-page-heading flex items-end justify-between">
             <div>
               <p className="mb-1 text-xs font-semibold text-[#66718a]">Preview</p>
               <h2 className="text-2xl font-extrabold tracking-tight text-[#172342]">See the respondent experience</h2>

@@ -96,7 +96,7 @@ export const SettingsPage: React.FC = () => {
   return (
     <AppShell survey={survey}>
       <div className="max-w-4xl mx-auto space-y-8">
-        <div>
+        <div className="workspace-page-heading">
           <p className="mb-1 text-xs font-semibold text-[#66718a]">Workspace settings</p>
           <h2 className="text-2xl font-extrabold tracking-tight text-[#172342]">Protect your data</h2>
           <p className="mt-1 text-sm text-[#66718a]">Manage storage health, backups, and response retention.</p>

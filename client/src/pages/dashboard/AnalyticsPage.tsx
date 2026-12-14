@@ -146,7 +146,6 @@ export const AnalyticsPage: React.FC = () => {
         {!hasResponses ? (
           <Card className="analytics-empty-state">
             <CardContent>
-              <img src="/favicon.png" alt="" className="analytics-owl" />
               <h3>No responses yet</h3>
               <p>Publish and share your survey to start collecting data.</p>
               <div className="analytics-empty-actions"><Button onClick={() => api.post(`/surveys/${survey._id}/publish`).then((response) => { setSurvey(response.data.survey); addToast('Survey published', 'success'); }).catch(() => addToast('Failed to publish survey', 'error'))}><Send className="mr-2 h-4 w-4" />Publish survey</Button><Button variant="outline" onClick={copyLink}><Copy className="mr-2 h-4 w-4" />Copy link</Button></div>

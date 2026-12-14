@@ -8,7 +8,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ className = '', glass = true, ...props }, ref) => (
     <div
       ref={ref}
-      className={`surface-card rounded-2xl border border-[#e3e8f6] bg-white text-card-foreground shadow-[0_6px_22px_rgba(30,45,99,0.08)] transition-all ${
+      className={`surface-card rounded-xl border border-[#e3e8f6] bg-white text-card-foreground shadow-sm transition-colors ${
         glass ? 'glass-panel' : ''
       } ${className}`}
       {...props}
@@ -32,7 +32,7 @@ export const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttrib
   ({ className = '', ...props }, ref) => (
     <h3
       ref={ref}
-      className={`text-2xl font-extrabold leading-tight tracking-tight text-[#14214a] ${className}`}
+      className={`text-lg font-semibold leading-tight tracking-tight text-[#1b2430] ${className}`}
       {...props}
     />
   )

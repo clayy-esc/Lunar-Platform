@@ -415,7 +415,7 @@ export const FormBuilderPage: React.FC = () => {
           </aside>
 
           {/* Canvas (Center) */}
-          <main className="builder-canvas">
+          <section className="builder-canvas" aria-label="Survey questions">
             <div className="builder-survey-intro">
               <textarea
                 aria-label="Survey description"
@@ -590,7 +590,7 @@ export const FormBuilderPage: React.FC = () => {
               <Plus className="h-5 w-5" />
               Add question
             </button>
-          </main>
+          </section>
 
           {/* Settings Panel (Right sidebar) */}
           <aside className="builder-settings-panel">

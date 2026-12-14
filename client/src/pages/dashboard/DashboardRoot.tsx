@@ -112,18 +112,15 @@ export const DashboardRoot: React.FC = () => {
   return (
     <AppShell onCreateSurvey={handleCreate} isCreatingSurvey={isCreating}>
       <div className="flex min-h-full flex-col gap-7">
-        <section className="dashboard-hero dashboard-hero-refined relative overflow-hidden px-6 py-7 text-white sm:px-10 sm:py-9">
-          <div className="relative z-10 flex min-h-[188px] items-center justify-between gap-6 pr-24 sm:pr-36">
-            <div className="max-w-2xl">
-              <p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-[#b8c3ee]">Good to see you</p>
-              <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">Your survey workspace</h1>
-              <p className="mt-3 text-sm leading-6 text-[#dce7ff]">Build thoughtful surveys and turn every response into a clear next step.</p>
-              <Button onClick={handleCreate} isLoading={isCreating} size="md" className="mt-5">
-                Continue building
-              </Button>
-            </div>
-            <img src="/dashboard-owl.png" alt="" aria-hidden="true" className="dashboard-hero-owl absolute bottom-4 right-5 h-32 w-32 object-contain sm:right-10 sm:h-40 sm:w-40" />
+        <section className="dashboard-page-heading">
+          <div>
+            <p className="dashboard-eyebrow">Workspace</p>
+            <h1>Your surveys</h1>
+            <p>Manage your surveys, review responses, and keep projects moving.</p>
           </div>
+          <Button onClick={handleCreate} isLoading={isCreating} size="md">
+            Create survey
+          </Button>
         </section>
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Workspace overview">
@@ -178,13 +175,12 @@ export const DashboardRoot: React.FC = () => {
           ) : filteredSurveys.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#cbd5ee] bg-white px-6 py-12 text-center text-sm font-semibold text-[#6b7699]">No surveys match those filters.</div>
           ) : (
-            <div className="dashboard-grid grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <div className="dashboard-grid">
               {filteredSurveys.map((survey) => {
                 const liveLink = survey.publicSlug ? `${window.location.origin}/s/${survey.publicSlug}` : '';
                 return (
                   <Card key={survey._id} className="dashboard-card group relative flex cursor-pointer flex-col overflow-visible" onClick={() => navigate(`/dashboard/${survey._id}/builder`)}>
-                    <div className={`h-1 w-full rounded-t-2xl ${survey.status === 'published' ? 'bg-[#1f9d6a]' : 'bg-[#fdb92b]'}`} />
-                    <CardHeader className="pb-3">
+                    <CardHeader className="dashboard-card-info">
                       <div className="flex items-start justify-between gap-2">
                         <CardTitle className="line-clamp-1 flex-1 text-lg" title={survey.title}>{survey.title}</CardTitle>
                         <div className="flex items-center gap-1" onClick={(event) => event.stopPropagation()}>
@@ -206,10 +202,10 @@ export const DashboardRoot: React.FC = () => {
                       </div>
                       <CardDescription className="line-clamp-2 min-h-10 text-xs">{survey.description || <span className="text-[#98a2b8]">No description yet. <button type="button" className="font-bold text-[#3b62c4] hover:underline" onClick={(event) => { event.stopPropagation(); navigate(`/dashboard/${survey._id}/builder`); }}>Add</button></span>}</CardDescription>
                     </CardHeader>
-                    <div className="mx-6 mb-5 flex items-center gap-2 border-t border-[#e3e8f6] pt-4 text-[11px] font-semibold text-[#6b7699]">
+                    <div className="dashboard-card-metadata flex items-center gap-2 text-[11px] font-semibold text-[#6b7699]">
                       <span>{survey.questions?.length || 0} questions</span><span className="h-1 w-1 rounded-full bg-[#b8c3ee]" /><span>{(Number(survey.responseCount) || 0).toLocaleString()} responses</span>
                     </div>
-                    <CardContent className="mt-auto flex items-center justify-between pb-6 pt-0">
+                    <CardContent className="dashboard-card-footer flex items-center justify-between">
                       <div className="flex items-center text-xs font-semibold text-[#6b7699]"><Clock3 className="mr-1.5 h-3.5 w-3.5" />{new Date(survey.updatedAt).toLocaleDateString()}</div>
                       <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${survey.status === 'published' ? 'bg-[#edf8f1] text-[#1f9d6a]' : 'bg-[#fff6dd] text-[#a66b00]'}`}>{survey.status === 'published' ? 'Published' : 'Draft'}</span>
                     </CardContent>

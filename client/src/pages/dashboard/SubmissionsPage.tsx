@@ -158,7 +158,7 @@ export const SubmissionsPage: React.FC = () => {
   return (
     <AppShell survey={survey}>
       <div className="space-y-6">
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="workspace-page-heading flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="mb-1 text-xs font-semibold text-[#66718a]">Responses</p>
             <h2 className="text-2xl font-extrabold tracking-tight text-[#172342]">Submission inbox</h2>

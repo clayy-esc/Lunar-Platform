@@ -338,7 +338,6 @@ export const ThemePage: React.FC = () => {
             <div className={`theme-preview-canvas ${previewMode}`} style={previewStyle}>
               <div className="theme-preview-survey transition-all duration-200" style={{ borderRadius: previewRadius }}>
                 <div className="theme-preview-brand">
-                  <img src="/survey-owl.png" alt="Lunar" />
                   <strong>Lunar</strong>
                   <span>✓ Secure response</span>
                 </div>
