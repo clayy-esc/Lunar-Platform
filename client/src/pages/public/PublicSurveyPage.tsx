@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Survey, LogicRule, SurveyTheme } from '../../types';
 import api from '../../lib/api';
+import { getContrastingTextColor, getSurveyFontStack } from '../../lib/surveyTheme';
 import { Button } from '../../components/ui/Button';
 import { ArrowLeft, Check, RotateCcw } from 'lucide-react';
 import { evaluateBranchRule } from '../../../../shared/branchingLogic.mjs';
@@ -594,21 +595,8 @@ export const PublicSurveyPage: React.FC = () => {
 
   const primaryColor = configuredTheme.primaryColor || configuredTheme.lightPrimaryColor || '#151925';
   const backgroundColor = configuredTheme.backgroundColor || configuredTheme.lightBackgroundColor || '#f5f2eb';
-  const FONT_STACKS: Record<string, string> = {
-    'Open Sans': "'Open Sans', 'Helvetica Neue', Arial, sans-serif",
-    'Aptos': "'Aptos', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
-    'Roboto': "'Roboto', 'Helvetica Neue', Arial, sans-serif",
-    'Arial': 'Arial, Helvetica, sans-serif',
-    'Calibri': "'Calibri', 'Gill Sans MT', 'Gill Sans', Optima, 'Helvetica Neue', Arial, sans-serif",
-    'Verdana': 'Verdana, Geneva, Tahoma, sans-serif',
-    'Georgia': 'Georgia, Cambria, serif',
-    'Times New Roman': "'Times New Roman', Times, 'Georgia', serif",
-    'Plus Jakarta Sans': "'Plus Jakarta Sans', 'Helvetica Neue', Arial, sans-serif",
-    'Inter': "'Inter', 'Helvetica Neue', Arial, sans-serif",
-    'system-ui': 'system-ui, sans-serif',
-  };
   const savedFont = configuredTheme.fontFamily || 'Open Sans';
-  const fontFamily = FONT_STACKS[savedFont] ?? `'${savedFont}', system-ui, sans-serif`;
+  const fontFamily = getSurveyFontStack(savedFont);
   const isLastQuestion = getNextQuestionIndex(currentQuestionIndex) === 'end';
   const answeredCount = visibleQuestions.filter((q) => hasAnswerValue(answers[q.id])).length;
   const progress = isSinglePage
@@ -645,6 +633,7 @@ export const PublicSurveyPage: React.FC = () => {
     fontFamily,
     backgroundColor,
     ['--survey-primary' as any]: primaryColor,
+    ['--survey-primary-foreground' as any]: getContrastingTextColor(primaryColor),
     ['--survey-bg' as any]: backgroundColor,
     ['--description-align' as any]: descAlign,
     ['--description-align-last' as any]: descAlignLast,
@@ -1084,7 +1073,7 @@ export const PublicSurveyPage: React.FC = () => {
 
           {/* Title and Description Block */}
           <div className="mb-6">
-            <h1 className="mb-4 text-[28px] sm:text-[32px] md:text-[40px] font-extrabold leading-[1.15] tracking-[-0.02em] text-[#14214a] [text-wrap:balance]">
+            <h1 className="mb-4 text-2xl sm:text-[28px] md:text-[32px] font-extrabold leading-[1.15] tracking-[-0.02em] text-[#14214a] [text-wrap:balance]">
               {survey.title}
             </h1>
             {survey.description && (
@@ -1148,12 +1137,12 @@ export const PublicSurveyPage: React.FC = () => {
                         <span className="mb-2 block text-[13px] font-semibold" style={{ color: 'var(--survey-primary)' }}>
                           Question {index + 1}
                         </span>
-                        <h2 id={`survey-question-${question.id}`} className="text-xl font-extrabold leading-snug text-[#172342] sm:text-2xl">
+                        <h2 id={`survey-question-${question.id}`} className="text-lg font-extrabold leading-snug text-[#172342] sm:text-xl">
                           {question.title}
                           {question.required && <span aria-hidden="true" className="ml-1" style={{ color: 'var(--survey-primary)' }}>*</span>}
                         </h2>
                         {question.description && (
-                          <p id={`survey-question-description-${question.id}`} className="mt-1.5 text-xs leading-relaxed text-slate-500">{question.description}</p>
+                          <p id={`survey-question-description-${question.id}`} className="mt-1.5 text-[13px] leading-relaxed text-slate-500 sm:text-sm">{question.description}</p>
                         )}
                       </div>
                       {renderQuestionInputs(question)}
@@ -1195,13 +1184,13 @@ export const PublicSurveyPage: React.FC = () => {
                     id={currentQ ? `survey-question-${currentQ.id}` : undefined}
                     ref={currentStepHeadingRef}
                     tabIndex={-1}
-                    className="rounded-sm text-2xl sm:text-3xl font-extrabold leading-snug text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--survey-primary)] focus-visible:ring-offset-4"
+                    className="rounded-sm text-[22px] sm:text-[26px] font-extrabold leading-snug text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--survey-primary)] focus-visible:ring-offset-4"
                   >
                     {currentQ?.title}
                     {currentQ?.required && <span aria-hidden="true" className="ml-1" style={{ color: 'var(--survey-primary)' }}>*</span>}
                   </h2>
                   {currentQ?.description && (
-                    <p id={`survey-question-description-${currentQ.id}`} className="mt-2 text-sm leading-relaxed text-slate-500">{currentQ.description}</p>
+                    <p id={`survey-question-description-${currentQ.id}`} className="mt-2 text-[13px] leading-relaxed text-slate-500 sm:text-sm">{currentQ.description}</p>
                   )}
                 </div>
 

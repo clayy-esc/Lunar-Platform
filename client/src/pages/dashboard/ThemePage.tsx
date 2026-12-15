@@ -5,6 +5,13 @@ import { Button } from '../../components/ui/Button';
 import { Spinner } from '../../components/ui/Spinner';
 import { useToast } from '../../components/ui/useToast';
 import api from '../../lib/api';
+import {
+  getContrastRatio,
+  getContrastingTextColor,
+  getSelectedPaletteId,
+  getSurveyFontStack,
+  SURVEY_FONT_OPTIONS,
+} from '../../lib/surveyTheme';
 import { Survey } from '../../types';
 
 type ThemeDraft = {
@@ -24,12 +31,15 @@ const palettes = [
   { id: 'custom', name: 'Custom', description: 'Make the colors your own.', swatches: ['#FFFFFF', '#3B62C4', '#F4F6FD'], values: { primaryColor: '#3B62C4', backgroundColor: '#F4F6FD' } },
 ] as const;
 
-const getContrastRatio = (hex: string) => {
-  const value = hex.replace('#', '');
-  if (value.length !== 6) return 0;
-  const channels = [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255);
-  const luminance = channels.map((channel) => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)).reduce((total, channel, index) => total + channel * [0.2126, 0.7152, 0.0722][index], 0);
-  return (1.05 / (luminance + 0.05)).toFixed(2);
+const getQuestionPreviewOptions = (question?: Survey['questions'][number]) => {
+  if (!question) return ['Very satisfied', 'Satisfied'];
+  if (question.displayType === 'yes_no' || question.type === 'yes_no') {
+    return [question.yesNo?.yesLabel || 'Yes', question.yesNo?.noLabel || 'No'];
+  }
+  const options = (question.options || [])
+    .map((option) => (typeof option === 'string' ? option : option.label))
+    .filter(Boolean);
+  return options.length > 0 ? options.slice(0, 3) : ['Very satisfied', 'Satisfied'];
 };
 
 export const ThemePage: React.FC = () => {
@@ -43,6 +53,7 @@ export const ThemePage: React.FC = () => {
   const [selectedPalette, setSelectedPalette] = useState('lunar-navy');
   const [previewQuestionIdx, setPreviewQuestionIdx] = useState(0);
   const [previewAnswers, setPreviewAnswers] = useState<Record<string, string>>({ sample: 'Very satisfied' });
+  const [isPreviewComplete, setIsPreviewComplete] = useState(false);
   const [theme, setTheme] = useState<ThemeDraft>({
     primaryColor: '#151925',
     backgroundColor: '#F5F2EB',
@@ -68,6 +79,10 @@ export const ThemePage: React.FC = () => {
             roundness: current.theme.roundness || 'rounded',
             descriptionAlignment: current.theme.descriptionAlignment || 'left',
           }));
+          setSelectedPalette(getSelectedPaletteId({
+            primaryColor: current.theme.primaryColor || '#151925',
+            backgroundColor: current.theme.backgroundColor || '#F5F2EB',
+          }, palettes));
         }
       } catch {
         addToast('Failed to load theme settings', 'error');
@@ -80,20 +95,25 @@ export const ThemePage: React.FC = () => {
   }, [addToast, navigate, surveyId]);
 
   const contrastRatio = useMemo(() => getContrastRatio(theme.primaryColor), [theme.primaryColor]);
-  const contrastWarning = Number(contrastRatio) < 4.5;
+  const contrastWarning = contrastRatio < 4.5;
 
   const updateTheme = (changes: Partial<ThemeDraft>) => {
+    setIsPreviewComplete(false);
     setTheme((current) => ({ ...current, ...changes }));
-    if (changes.primaryColor || changes.backgroundColor) setSelectedPalette('custom');
+    if (changes.primaryColor !== undefined || changes.backgroundColor !== undefined) {
+      setSelectedPalette(getSelectedPaletteId({ ...theme, ...changes }, palettes));
+    }
   };
 
   const applyPalette = (palette: typeof palettes[number]) => {
     setSelectedPalette(palette.id);
-    updateTheme(palette.values);
+    setIsPreviewComplete(false);
+    setTheme((current) => ({ ...current, ...palette.values }));
   };
 
   const resetTheme = () => {
     setSelectedPalette('lunar-navy');
+    setIsPreviewComplete(false);
     setTheme({
       primaryColor: '#151925',
       backgroundColor: '#F5F2EB',
@@ -129,17 +149,7 @@ export const ThemePage: React.FC = () => {
   const totalQuestions = Math.max(survey?.questions.length || 0, 1);
   const clampedIdx = Math.min(previewQuestionIdx, totalQuestions - 1);
   const previewQuestion = survey?.questions[clampedIdx];
-  const previewKey = previewQuestion?.id || 'sample';
-  const previewOptions = useMemo(() => {
-    if (!previewQuestion) return ['Very satisfied', 'Satisfied'];
-    if (previewQuestion.displayType === 'yes_no' || previewQuestion.type === 'yes_no') {
-      return [previewQuestion.yesNo?.yesLabel || 'Yes', previewQuestion.yesNo?.noLabel || 'No'];
-    }
-    const opts = (previewQuestion.options || [])
-      .map((o) => (typeof o === 'string' ? o : o.label))
-      .filter(Boolean);
-    return opts.length > 0 ? opts.slice(0, 3) : ['Very satisfied', 'Satisfied'];
-  }, [previewQuestion]);
+  const previewOptions = useMemo(() => getQuestionPreviewOptions(previewQuestion), [previewQuestion]);
 
   if (isLoading || !survey) {
     return (
@@ -151,35 +161,41 @@ export const ThemePage: React.FC = () => {
     );
   }
 
-  const FONT_STACKS: Record<string, string> = {
-    'Open Sans': "'Open Sans', 'Helvetica Neue', Arial, sans-serif",
-    'Aptos': "'Aptos', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
-    'Roboto': "'Roboto', 'Helvetica Neue', Arial, sans-serif",
-    'Arial': 'Arial, Helvetica, sans-serif',
-    'Calibri': "'Calibri', 'Gill Sans MT', 'Gill Sans', Optima, 'Helvetica Neue', Arial, sans-serif",
-    'Verdana': 'Verdana, Geneva, Tahoma, sans-serif',
-    'Georgia': 'Georgia, Cambria, serif',
-    'Times New Roman': "'Times New Roman', Times, Georgia, serif",
-    'Plus Jakarta Sans': "'Plus Jakarta Sans', 'Helvetica Neue', Arial, sans-serif",
-    'Inter': "'Inter', 'Helvetica Neue', Arial, sans-serif",
-    'system-ui': 'system-ui, sans-serif',
-  };
-
   const previewRadius = theme.roundness === 'sharp' ? '4px' : theme.roundness === 'pill' ? '28px' : '16px';
   const previewElementRadius = theme.roundness === 'sharp' ? '4px' : theme.roundness === 'pill' ? '9999px' : '12px';
   const previewAlign = theme.descriptionAlignment === 'right' ? 'right' : (theme.descriptionAlignment === 'justified' ? 'justify' : 'left');
   const previewAlignLast = previewAlign === 'right' ? 'right' : (previewAlign === 'justify' ? 'left' : 'auto');
 
   const previewStyle = {
-    fontFamily: FONT_STACKS[theme.fontFamily] ?? `'${theme.fontFamily}', 'Helvetica Neue', Arial, sans-serif`,
+    fontFamily: getSurveyFontStack(theme.fontFamily),
     backgroundColor: theme.backgroundColor,
     ['--theme-accent' as string]: theme.primaryColor,
+    ['--theme-accent-foreground' as string]: getContrastingTextColor(theme.primaryColor),
     ['--theme-radius' as string]: previewElementRadius,
     ['--description-align' as string]: previewAlign,
   } as React.CSSProperties;
 
-  const activeSelection = previewAnswers[previewKey] ?? previewOptions[0];
-  const previewProgressPct = Math.round(((clampedIdx + 1) / totalQuestions) * 100);
+  const previewAnsweredCount = survey.questions.filter((question) => previewAnswers[question.id]).length;
+  const previewProgressPct = theme.layout === 'single_page'
+    ? Math.round((previewAnsweredCount / totalQuestions) * 100)
+    : Math.round(((clampedIdx + 1) / totalQuestions) * 100);
+
+  const displayedQuestions = theme.layout === 'single_page'
+    ? (survey.questions.length > 0 ? survey.questions : [undefined])
+    : [previewQuestion];
+
+  const resetPreview = () => {
+    setIsPreviewComplete(false);
+    setPreviewQuestionIdx(0);
+    setPreviewAnswers({});
+  };
+  const handlePreviewNext = () => {
+    if (theme.layout === 'single_page' || clampedIdx + 1 >= totalQuestions) {
+      setIsPreviewComplete(true);
+      return;
+    }
+    setPreviewQuestionIdx((index) => Math.min(totalQuestions - 1, index + 1));
+  };
 
   return (
     <AppShell survey={survey}>
@@ -239,7 +255,7 @@ export const ThemePage: React.FC = () => {
             <div className="theme-section">
               <h2>Font</h2>
               <div className="theme-choice-row">
-                {(['Open Sans', 'Aptos', 'Roboto', 'Arial', 'Calibri', 'Verdana', 'Georgia', 'Times New Roman'] as const).map((font) => (
+                {SURVEY_FONT_OPTIONS.map((font) => (
                   <button
                     type="button"
                     key={font}
@@ -357,68 +373,104 @@ export const ThemePage: React.FC = () => {
                     {survey.description || 'Thank you for taking the time to participate in our survey. Your feedback is valuable to us.'}
                   </p>
                 </div>
-                <div className="theme-preview-progress">
-                  <span
-                    className="transition-all duration-300"
-                    style={{ width: `${previewProgressPct}%`, backgroundColor: theme.primaryColor }}
-                  />
-                </div>
-                <small style={{ color: theme.primaryColor }}>
-                  Question {clampedIdx + 1} of {totalQuestions}
-                </small>
-                <h3>{previewQuestion?.title || 'How did you hear about us?'}</h3>
-                <div className="space-y-2">
-                  {previewOptions.map((optionLabel) => {
-                    const isSelected = activeSelection === optionLabel;
-                    return (
-                      <button
-                        key={optionLabel}
-                        type="button"
-                        onClick={() =>
-                          setPreviewAnswers((prev) => ({ ...prev, [previewKey]: optionLabel }))
-                        }
-                        className={`theme-preview-option w-full cursor-pointer text-left transition-all active:scale-[0.98] ${
-                          isSelected ? 'is-selected' : 'bg-white hover:border-[#b8c8ed]'
-                        }`}
-                        style={{
-                          borderRadius: previewElementRadius,
-                          ...(isSelected
-                            ? { borderColor: theme.primaryColor, backgroundColor: `${theme.primaryColor}14` }
-                            : {}),
-                        }}
-                      >
-                        <span className="truncate pr-2" style={{ color: '#14214a' }}>{optionLabel}</span>
-                        <span style={isSelected ? { backgroundColor: theme.primaryColor, color: '#ffffff' } : undefined}>
-                          {isSelected ? '✓' : '○'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-5 flex items-center justify-between gap-2">
-                  {totalQuestions > 1 && clampedIdx > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewQuestionIdx((idx) => Math.max(0, idx - 1))}
-                      className="rounded-full border border-[#e3e8f6] bg-white px-3.5 py-2 text-[11px] font-bold text-[#465477] transition-all hover:bg-[#f4f6fd] active:scale-95"
-                      style={{ borderRadius: previewElementRadius }}
-                    >
-                      Back
+                {isPreviewComplete ? (
+                  <div className="rounded-xl border border-slate-200 p-4 text-center">
+                    <h3>Thanks for your response</h3>
+                    <button type="button" className="theme-preview-next" onClick={resetPreview}>
+                      Start over
                     </button>
-                  ) : (
-                    <span />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPreviewQuestionIdx((idx) => (idx + 1 >= totalQuestions ? 0 : idx + 1))
-                    }
-                    className="theme-preview-next cursor-pointer transition-transform active:scale-95"
-                    style={{ margin: 0, borderRadius: previewElementRadius }}
-                  >
-                    {clampedIdx + 1 >= totalQuestions && totalQuestions > 1 ? 'Restart' : 'Next'}
-                  </button>
-                </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="theme-preview-progress">
+                      <span
+                        className="transition-all duration-300"
+                        style={{ width: `${previewProgressPct}%`, backgroundColor: theme.primaryColor }}
+                      />
+                    </div>
+                    <small style={{ color: theme.primaryColor }}>
+                      {theme.layout === 'single_page'
+                        ? `${previewAnsweredCount} of ${survey.questions.length || 1} answered`
+                        : `Question ${clampedIdx + 1} of ${totalQuestions}`}
+                    </small>
+                    <div className="theme-preview-questions">
+                      {displayedQuestions.map((question, index) => {
+                        const questionKey = question?.id || 'sample';
+                        const questionOptions = question ? getQuestionPreviewOptions(question) : previewOptions;
+                        const selection = previewAnswers[questionKey] ?? questionOptions[0];
+                        return (
+                          <section
+                            key={questionKey}
+                            className={theme.layout === 'single_page' && index > 0 ? 'theme-preview-question is-separated' : 'theme-preview-question'}
+                          >
+                            {theme.layout === 'single_page' && survey.questions.length > 1 && (
+                              <small style={{ color: theme.primaryColor }}>Question {index + 1}</small>
+                            )}
+                            <h3>{question?.title || 'How did you hear about us?'}</h3>
+                            {question?.description && (
+                              <p className="theme-preview-question-description">{question.description}</p>
+                            )}
+                            <div className="space-y-2">
+                              {questionOptions.map((optionLabel) => {
+                                const isSelected = selection === optionLabel;
+                                return (
+                                  <button
+                                    key={optionLabel}
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewAnswers((previous) => ({
+                                        ...previous,
+                                        [questionKey]: optionLabel,
+                                      }))
+                                    }
+                                    className={`theme-preview-option w-full cursor-pointer text-left transition-all active:scale-[0.98] ${
+                                      isSelected ? 'is-selected' : 'bg-white hover:border-[#b8c8ed]'
+                                    }`}
+                                    style={{
+                                      borderRadius: previewElementRadius,
+                                      ...(isSelected
+                                        ? { borderColor: theme.primaryColor, backgroundColor: `${theme.primaryColor}14` }
+                                        : {}),
+                                    }}
+                                  >
+                                    <span className="truncate pr-2" style={{ color: '#14214a' }}>{optionLabel}</span>
+                                    <span style={isSelected ? { backgroundColor: theme.primaryColor, color: '#ffffff' } : undefined}>
+                                      {isSelected ? '✓' : '○'}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </section>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-5 flex items-center justify-between gap-2">
+                      {theme.layout === 'one_at_a_time' && clampedIdx > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewQuestionIdx((index) => Math.max(0, index - 1))}
+                          className="rounded-full border border-[#e3e8f6] bg-white px-3.5 py-2 text-[11px] font-bold text-[#465477] transition-all hover:bg-[#f4f6fd] active:scale-95"
+                          style={{ borderRadius: previewElementRadius }}
+                        >
+                          Back
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      <button
+                        type="button"
+                        onClick={handlePreviewNext}
+                        className="theme-preview-next cursor-pointer transition-transform active:scale-95"
+                        style={{ margin: 0, borderRadius: previewElementRadius }}
+                      >
+                        {theme.layout === 'single_page' || clampedIdx + 1 >= totalQuestions
+                          ? 'Submit response'
+                          : 'Next'}
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </aside>
