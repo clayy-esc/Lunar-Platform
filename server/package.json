@@ -1,7 +1,7 @@
 {
-  "name": "surveynexus-server",
+  "name": "lunar-platform-api",
   "version": "1.0.0",
-  "description": "SurveyNexus API — zero-cost survey platform backend",
+  "description": "Lunar Platform API",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
