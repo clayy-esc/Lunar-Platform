@@ -509,7 +509,6 @@ export const PublicSurveyPage: React.FC = () => {
           <p className="text-sm leading-relaxed text-[#5d6985]">
             {error === "This survey is currently closed." ? 'The survey owner has closed this survey for now.' : error}
           </p>
-          <p className="mt-8 text-xs font-semibold text-[#98a2b8]">Powered by Lunar</p>
         </div>
       </div>
     );
@@ -932,7 +931,6 @@ export const PublicSurveyPage: React.FC = () => {
               Preview Mode: Response was simulated and not saved to database.
             </div>
           )}
-          <p className="mt-8 text-xs font-semibold text-[#98a2b8]">Powered by Lunar</p>
         </div>
       </div>
     );
@@ -1110,12 +1108,6 @@ export const PublicSurveyPage: React.FC = () => {
               </div>
             </div>
           )}
-
-          <div className="mt-8 pb-8 text-center opacity-60 transition-opacity hover:opacity-100">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
-              <span>✦</span> Powered by <strong className="text-slate-700">Lunar</strong>
-            </span>
-          </div>
         </div>
       </div>
     </div>
