@@ -4,119 +4,52 @@
 
 <h1 align="center">Lunar Platform</h1>
 
-<p align="center">A survey platform for creating thoughtful questionnaires, collecting responses, and understanding results.</p>
+<p align="center">Create better surveys, make responding feel natural, and turn feedback into insight.</p>
 
-## About Lunar
+## What is Lunar?
 
-Lunar brings survey creation, respondent experience, and response analysis into one workspace. Build a survey, control how questions flow with branching logic, tailor its appearance, then share a public link and review the results from the dashboard.
+Lunar is a web-based survey platform that brings survey creation, response collection, and results analysis together in one workspace. It helps teams and individuals move from a question they want answered to a shareable survey and an organized view of the feedback they receive.
 
-The platform is designed to support the complete survey lifecycle: authoring and previewing, publishing and collecting, and analyzing and exporting responses.
+## Why Lunar?
 
-## What you can do
+Collecting useful feedback should not require stitching together separate tools for building forms, sharing them, and making sense of the results. Lunar is designed to make that process more connected: creators can shape the survey and respondent experience, while responses and analytics remain close at hand.
 
-### Build and refine surveys
+The platform also gives survey creators control over how a survey looks and how respondents move through it. Branching logic can keep question paths relevant, and previewing helps creators review the experience before sharing it.
 
-- Create surveys with a range of question types and configure their options.
-- Use branching rules to direct respondents through relevant questions.
-- Preview the survey before publishing it.
+## Highlights
 
-### Design the respondent experience
+- **Flexible survey building:** Create surveys with multiple question types and configure question options.
+- **Relevant question paths:** Use branching rules to direct respondents based on their answers.
+- **Customizable presentation:** Adjust colors, fonts, corner roundness, and page layout.
+- **Public respondent pages:** Share surveys through public links and support draft recovery for returning respondents.
+- **Survey management:** Create, publish, close, reopen, and organize surveys from a dashboard.
+- **Results and analytics:** Review submissions and summarized survey results.
+- **Portable data:** Export responses as CSV or JSON.
+- **Responsive experience:** Use the dashboard and respondent pages across phone, tablet, and desktop sizes.
 
-- Customize colors, fonts, corner roundness, and page layout.
-- Publish a public respondent page that adapts to different screen sizes.
-- Let respondents resume a saved draft when returning to a survey.
+## How it fits together
 
-### Collect and understand responses
-
-- Share a public survey link and control survey publishing status.
-- Review submissions and survey analytics in the dashboard.
-- Export response data as CSV or JSON for further analysis.
-
-### Manage surveys in one workspace
-
-- Create and organize surveys from the dashboard.
-- Manage account settings and survey configuration.
-
-## Typical workflow
-
-1. Create a survey and add questions.
-2. Set up any branching logic and customize the survey's appearance.
-3. Preview the respondent experience, then publish and share its link.
-4. Review analytics and submissions, and export results when needed.
+1. **Create** a survey and add the questions you need.
+2. **Personalize** its appearance and configure question flow.
+3. **Preview and share** the respondent experience using a public link.
+4. **Review and export** submissions and analytics from the workspace.
 
 ## Project structure
 
-| Path | Description |
+| Path | Role |
 | --- | --- |
-| `client/` | React, TypeScript, and Vite frontend |
-| `server/` | Express API and MongoDB data layer |
-| `shared/` | Logic and CSV-safety helpers shared with the client |
+| `client/` | React and TypeScript web application, including the dashboard and public survey experience |
+| `server/` | Express API, authentication, survey and response endpoints, and MongoDB models |
+| `shared/` | Reusable branching-logic and CSV-safety helpers |
 
-## Run locally
+### Technology
 
-### Requirements
+Lunar is built with React, TypeScript, and Vite on the frontend, and Node.js, Express, and MongoDB on the backend. Shared JavaScript modules keep selected survey and data-handling behavior consistent across the app.
 
-- Node.js 20.19+ or 22.12+ for the frontend toolchain (the API itself supports Node.js 18+).
-- npm and a MongoDB database.
+## Project background
 
-### Start the API
-
-```powershell
-cd server
-npm ci
-Copy-Item .env.example .env
-```
-
-On macOS or Linux, use `cp .env.example .env` instead of `Copy-Item`. Set `MONGODB_URI` and a strong, unique `JWT_SECRET` in the new `.env` file. The example uses port `5001` to match the Vite development proxy.
-
-```powershell
-npm run dev
-```
-
-### Start the frontend
-
-In another terminal:
-
-```powershell
-cd client
-npm ci
-npm run dev
-```
-
-Open the local URL printed by Vite (normally `http://localhost:5173`). Requests to `/api` are proxied to the API on port `5001`.
-
-## Configuration
-
-The API reads these variables from `server/.env`:
-
-| Variable | Required | Description |
-| --- | --- | --- |
-| `MONGODB_URI` | Yes | MongoDB connection URI |
-| `JWT_SECRET` | Yes | Secret used to sign authentication tokens |
-| `PORT` | No | API port; defaults to `5000` when unset |
-| `JWT_EXPIRES_IN` | No | Token lifetime; defaults to `7d` |
-| `CLIENT_URL` | No | Frontend origin used for CORS; defaults to `http://localhost:5173` |
-
-For production frontend builds, set `VITE_API_URL` to the API origin, such as `https://api.example.com`. The client appends `/api` when needed. Do not commit `.env` files or production secrets.
-
-## Tests and checks
-
-Run from the repository root:
-
-```sh
-npm --prefix client test
-npm --prefix client run lint
-npm --prefix client run build
-npm --prefix server test
-```
-
-## Deployment
-
-Deploy the frontend and API as separate services:
-
-1. **API:** deploy `server/` to a Node.js host, install with `npm ci`, and start with `npm start`. Configure `MONGODB_URI`, `JWT_SECRET`, the public frontend origin in `CLIENT_URL`, and any host-provided `PORT`. Check the `/health` endpoint after deployment.
-2. **Frontend:** deploy `client/` as a static Vite site. Set `VITE_API_URL`, run `npm ci` and `npm run build`, and publish `dist/`. Configure the static host to send application routes to `index.html`; `client/vercel.json` provides this rewrite for Vercel.
+Lunar was vibe-coded as part of the Google AI Professional Certificate learning journey. The project explores how AI-assisted development can help turn a product idea into a working application, while bringing together survey design, respondent experience, and feedback analysis.
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE).
+This project is available under the MIT License. See [LICENSE](LICENSE).
