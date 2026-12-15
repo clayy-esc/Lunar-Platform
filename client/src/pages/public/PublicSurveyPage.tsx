@@ -1112,7 +1112,6 @@ export const PublicSurveyPage: React.FC = () => {
                     style={{ borderRadius: radiusElement }}
                   >
                     {isLastQuestion ? 'Submit response' : 'Next'}
-                    {isLastQuestion ? <Check className="ml-2 h-4 w-4" /> : <ArrowUpRight className="ml-2 h-4 w-4" />}
                   </button>
                 </div>
               </div>
