@@ -28,11 +28,18 @@ exports.list = async (req, res, next) => {
 
 exports.create = async (req, res, next) => {
   try {
-    const survey = await Survey.create({
+    const surveyData = {
       userId: req.user.id,
       title: req.body.title || 'Untitled Survey',
       description: req.body.description || '',
-    });
+    };
+    for (const key of ['questions', 'logic', 'theme', 'settings']) {
+      if (req.body[key] !== undefined) {
+        surveyData[key] = req.body[key];
+      }
+    }
+
+    const survey = await Survey.create(surveyData);
 
     res.status(201).json({ survey });
   } catch (err) {

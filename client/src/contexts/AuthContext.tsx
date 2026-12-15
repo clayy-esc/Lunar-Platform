@@ -20,6 +20,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(() => Boolean(localStorage.getItem('token')));
 
   useEffect(() => {
+    const handleSessionExpired = () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      setToken(null);
+      setUser(null);
+      setIsLoading(false);
+    };
+
+    window.addEventListener('lunar:session-expired', handleSessionExpired);
+    return () => window.removeEventListener('lunar:session-expired', handleSessionExpired);
+  }, []);
+
+  useEffect(() => {
     if (!token) return;
 
     api.get('/auth/me')

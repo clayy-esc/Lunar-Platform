@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { AppShell } from '../../components/layout/AppShell';
 import { Spinner } from '../../components/ui/Spinner';
+import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/useToast';
 import { Survey } from '../../types';
 import api from '../../lib/api';
@@ -9,23 +10,35 @@ import api from '../../lib/api';
 export const PreviewPage: React.FC = () => {
   const { surveyId } = useParams<{ surveyId: string }>();
   const [survey, setSurvey] = useState<Survey | null>(null);
+  const [loadedSurveyId, setLoadedSurveyId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isUnpublishing, setIsUnpublishing] = useState(false);
   const { addToast } = useToast();
 
-  useEffect(() => {
-    const fetchSurvey = async () => {
-      if (!surveyId) return;
-      try {
-        const res = await api.get(`/surveys/${surveyId}`);
-        setSurvey(res.data.survey);
-      } catch {
-        setSurvey(null);
-      }
-    };
+  const fetchSurvey = useCallback(async () => {
+    if (!surveyId) return;
+    try {
+      const res = await api.get(`/surveys/${surveyId}`);
+      setSurvey(res.data.survey);
+      setLoadError(false);
+    } catch {
+      setSurvey(null);
+      setLoadError(true);
+      addToast('Failed to load survey', 'error');
+    } finally {
+      setLoadedSurveyId(surveyId);
+    }
+  }, [addToast, surveyId]);
 
-    fetchSurvey();
-  }, [surveyId]);
+  useEffect(() => { void fetchSurvey(); }, [fetchSurvey]);
+
+  const isLoading = Boolean(surveyId) && loadedSurveyId !== surveyId;
+  const retryLoad = () => {
+    setLoadError(false);
+    setLoadedSurveyId(null);
+    void fetchSurvey();
+  };
 
   const handlePublish = async () => {
     if (!survey) return;
@@ -63,8 +76,13 @@ export const PreviewPage: React.FC = () => {
       onUnpublish={handleUnpublish}
       isUnpublishing={isUnpublishing}
     >
-      {!survey ? (
+      {isLoading ? (
         <div className="h-full flex items-center justify-center"><Spinner size="lg" /></div>
+      ) : loadError || !survey ? (
+        <div role="alert" className="rounded-2xl border border-[#f2c7c3] bg-[#fff7f6] px-6 py-10 text-center">
+          <h3 className="text-lg font-extrabold text-[#8f1d14]">Failed to load survey</h3>
+          <Button variant="outline" className="mt-5" onClick={retryLoad}>Try again</Button>
+        </div>
       ) : (
         <div className="space-y-4">
           <div className="workspace-page-heading flex items-end justify-between">

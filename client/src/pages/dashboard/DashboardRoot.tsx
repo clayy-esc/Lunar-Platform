@@ -16,7 +16,7 @@ import {
   Pencil, Radio, Search, Trash2,
 } from 'lucide-react';
 
-type StatusFilter = 'all' | 'draft' | 'published';
+type StatusFilter = 'all' | 'draft' | 'published' | 'closed';
 
 export const DashboardRoot: React.FC = () => {
   const [surveys, setSurveys] = useState<Survey[]>([]);
@@ -84,18 +84,16 @@ export const DashboardRoot: React.FC = () => {
 
   const handleDuplicate = async (survey: Survey) => {
     try {
-      const created = await api.post('/surveys', { title: `${survey.title} copy`, description: survey.description });
-      if (created.data?.survey?._id) {
-        await api.put(`/surveys/${created.data.survey._id}`, {
-          description: survey.description,
-          questions: survey.questions,
-          logic: survey.logic,
-          theme: survey.theme,
-          settings: survey.settings,
-        });
-      }
+      await api.post('/surveys', {
+        title: `${survey.title} copy`,
+        description: survey.description,
+        questions: survey.questions,
+        logic: survey.logic,
+        theme: survey.theme,
+        settings: survey.settings,
+      });
       addToast('Survey duplicated', 'success');
-      fetchSurveys();
+      await fetchSurveys();
     } catch {
       addToast('Failed to duplicate survey', 'error');
     }
@@ -156,7 +154,7 @@ export const DashboardRoot: React.FC = () => {
               <label>
                 <span className="sr-only">Filter surveys by status</span>
                 <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)} className="h-10 w-full rounded-xl border border-[#e3e8f6] bg-white px-3 text-sm font-semibold text-[#14214a] outline-none focus:border-[#3b62c4] sm:w-32">
-                  <option value="all">All</option><option value="draft">Draft</option><option value="published">Published</option>
+                  <option value="all">All</option><option value="draft">Draft</option><option value="published">Published</option><option value="closed">Closed</option>
                 </select>
               </label>
             </div>
@@ -204,7 +202,7 @@ export const DashboardRoot: React.FC = () => {
                     </div>
                     <CardContent className="dashboard-card-footer flex items-center justify-between">
                       <div className="flex items-center text-xs font-semibold text-[#6b7699]"><Clock3 className="mr-1.5 h-3.5 w-3.5" />{new Date(survey.updatedAt).toLocaleDateString()}</div>
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${survey.status === 'published' ? 'bg-[#edf8f1] text-[#1f9d6a]' : 'bg-[#fff6dd] text-[#a66b00]'}`}>{survey.status === 'published' ? 'Published' : 'Draft'}</span>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${survey.status === 'published' ? 'bg-[#edf8f1] text-[#1f9d6a]' : survey.status === 'closed' ? 'bg-[#eef2fa] text-[#58647d]' : 'bg-[#fff6dd] text-[#a66b00]'}`}>{survey.status === 'published' ? 'Published' : survey.status === 'closed' ? 'Closed' : 'Draft'}</span>
                     </CardContent>
                   </Card>
                 );

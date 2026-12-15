@@ -5,6 +5,7 @@ import { Survey, LogicRule, SurveyTheme } from '../../types';
 import api from '../../lib/api';
 import { Button } from '../../components/ui/Button';
 import { ArrowLeft, ArrowUpRight, Check, RotateCcw } from 'lucide-react';
+import { evaluateBranchRule } from '../../../../shared/branchingLogic.mjs';
 
 const hashSeed = (input: string) => {
   let h = 2166136261;
@@ -180,50 +181,6 @@ export const PublicSurveyPage: React.FC = () => {
     []
   );
 
-  const evaluateRule = (rule: LogicRule, answer: any): boolean => {
-    if (answer === undefined || answer === null || answer === '') return false;
-
-    const valStr = String(rule.value ?? '').trim().toLowerCase();
-
-    if (Array.isArray(answer)) {
-      if (answer.length === 0) return false;
-      const lowerAnswers = answer.map((a) => String(a ?? '').trim().toLowerCase());
-      switch (rule.condition) {
-        case 'equals':
-          return lowerAnswers.includes(valStr);
-        case 'not_equals':
-          return !lowerAnswers.includes(valStr);
-        case 'contains':
-          return lowerAnswers.some((a) => a.includes(valStr));
-        default:
-          return false;
-      }
-    }
-
-    const ansStr = String(answer ?? '').trim().toLowerCase();
-
-    switch (rule.condition) {
-      case 'equals':
-        return ansStr === valStr;
-      case 'not_equals':
-        return ansStr !== valStr;
-      case 'contains':
-        return ansStr.includes(valStr);
-      case 'greater_than': {
-        const numAns = Number(answer);
-        const numVal = Number(rule.value);
-        return !isNaN(numAns) && !isNaN(numVal) && numAns > numVal;
-      }
-      case 'less_than': {
-        const numAns = Number(answer);
-        const numVal = Number(rule.value);
-        return !isNaN(numAns) && !isNaN(numVal) && numAns < numVal;
-      }
-      default:
-        return false;
-    }
-  };
-
   const getVisibleQuestions = (
     questions: Survey['questions'],
     logicRules: LogicRule[],
@@ -249,7 +206,7 @@ export const PublicSurveyPage: React.FC = () => {
 
       if (isAnswered) {
         for (const rule of rules) {
-          if (evaluateRule(rule, answer)) {
+          if (evaluateBranchRule(rule, answer)) {
             nextTarget = rule.targetQuestionId;
             break;
           }
@@ -322,7 +279,7 @@ export const PublicSurveyPage: React.FC = () => {
     const answer = answers[currentQ.id];
 
     for (const rule of rulesForQuestion) {
-      const match = evaluateRule(rule, answer);
+      const match = evaluateBranchRule(rule, answer);
       if (match) {
         if (rule.targetQuestionId === 'end') return 'end';
         const targetIndex = survey.questions.findIndex((q) => q.id === rule.targetQuestionId);

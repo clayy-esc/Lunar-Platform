@@ -91,23 +91,21 @@ export const SubmissionsPage: React.FC = () => {
     }
   };
 
-  const handleExport = (format: 'csv' | 'json') => {
-    const url = `${api.defaults.baseURL}/surveys/${surveyId}/responses/export/${format}`;
-    const token = localStorage.getItem('token');
-
-    fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => res.blob())
-      .then((blob) => {
-        const a = document.createElement('a');
-        a.href = window.URL.createObjectURL(blob);
-        a.download = `${survey?.title.replace(/[^a-z0-9]/gi, '_')}_export.${format}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      })
-      .catch(() => addToast('Export failed', 'error'));
+  const handleExport = async (format: 'csv' | 'json') => {
+    try {
+      const response = await api.get(`/surveys/${surveyId}/responses/export/${format}`, { responseType: 'blob' });
+      const objectUrl = window.URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `${survey?.title.replace(/[^a-z0-9]/gi, '_') || 'survey'}_export.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 0);
+      window.URL.revokeObjectURL(objectUrl);
+    } catch {
+      addToast('Export failed', 'error');
+    }
   };
 
   const toggleSelectAll = () => {

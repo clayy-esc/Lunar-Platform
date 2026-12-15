@@ -58,7 +58,7 @@ export const SurveyHeader: React.FC<SurveyHeaderProps> = ({
             if (event.key === 'Escape') { setTitle(survey.title); setIsEditing(false); }
           }} aria-label="Survey title" /> : <button type="button" onClick={() => onTitleChange && setIsEditing(true)} className="survey-header-name" title={onTitleChange ? 'Edit survey title' : survey.title}>{survey.title}</button>}
         </div>
-        <span className={`survey-status-pill ${survey.status === 'published' ? 'published' : 'draft'}`}><span />{survey.status === 'published' ? 'Published' : 'Draft'}</span>
+        <span className={`survey-status-pill ${survey.status}`}><span />{survey.status === 'published' ? 'Published' : survey.status === 'closed' ? 'Closed' : 'Draft'}</span>
       </div>
       <div className="survey-header-actions">
         <button type="button" className={`survey-autosave ${saveState === 'error' ? 'is-error' : ''}`} onClick={saveState === 'error' ? onSaveDraft : undefined}>{saveState === 'saved' || !isDirty ? <Check className="h-3.5 w-3.5" /> : null}{autosaveLabel}</button>

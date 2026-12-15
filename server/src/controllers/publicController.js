@@ -1,5 +1,6 @@
 const Survey = require('../models/Survey');
 const Response = require('../models/Response');
+const branchingLogicPromise = import('../../../shared/branchingLogic.mjs');
 
 exports.getSurvey = async (req, res, next) => {
   try {
@@ -38,6 +39,7 @@ exports.submit = async (req, res, next) => {
     }
 
     const { answers, completionTime, fingerprint } = req.body;
+    const { evaluateBranchRule } = await branchingLogicPromise;
 
     if (!answers || !Array.isArray(answers)) {
       return res.status(400).json({ error: 'Answers array is required' });
@@ -59,40 +61,6 @@ exports.submit = async (req, res, next) => {
     for (const a of answers) {
       answerMap.set(a.questionId, a.value);
     }
-
-    const evaluateCondition = (rule, answer) => {
-      if (answer === undefined || answer === null || answer === '') return false;
-      const valStr = String(rule.value ?? '').trim().toLowerCase();
-
-      if (Array.isArray(answer)) {
-        if (answer.length === 0) return false;
-        const lowerAnswers = answer.map((item) => String(item ?? '').trim().toLowerCase());
-        switch (rule.condition) {
-          case 'equals': return lowerAnswers.includes(valStr);
-          case 'not_equals': return !lowerAnswers.includes(valStr);
-          case 'contains': return lowerAnswers.some((item) => item.includes(valStr));
-          default: return false;
-        }
-      }
-
-      const ansStr = String(answer ?? '').trim().toLowerCase();
-      switch (rule.condition) {
-        case 'equals': return ansStr === valStr;
-        case 'not_equals': return ansStr !== valStr;
-        case 'contains': return ansStr.includes(valStr);
-        case 'greater_than': {
-          const numAns = Number(answer);
-          const numVal = Number(rule.value);
-          return !isNaN(numAns) && !isNaN(numVal) && numAns > numVal;
-        }
-        case 'less_than': {
-          const numAns = Number(answer);
-          const numVal = Number(rule.value);
-          return !isNaN(numAns) && !isNaN(numVal) && numAns < numVal;
-        }
-        default: return false;
-      }
-    };
 
     const activeQuestions = [];
     const visited = new Set();
@@ -116,7 +84,7 @@ exports.submit = async (req, res, next) => {
 
       if (hasAnswer) {
         for (const rule of rules) {
-          if (evaluateCondition(rule, val)) {
+          if (evaluateBranchRule(rule, val)) {
             nextTarget = rule.targetQuestionId;
             break;
           }

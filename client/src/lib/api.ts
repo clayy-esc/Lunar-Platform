@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { shouldExpireSession } from './apiUnauthorizedPolicy';
 
 const rawBaseUrl = (import.meta.env.VITE_API_URL || '/api').trim();
 const normalizedBaseUrl = rawBaseUrl.startsWith('http')
@@ -28,11 +29,10 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (shouldExpireSession(error.response?.status, error.config?.url, error.response?.data?.error)) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      // Redirect to login handled by AuthContext/Router
-      window.location.href = '/login';
+      window.dispatchEvent(new Event('lunar:session-expired'));
     }
     return Promise.reject(error);
   }

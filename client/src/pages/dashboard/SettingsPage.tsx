@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { AppShell } from '../../components/layout/AppShell';
 import { Survey, StorageHealth } from '../../types';
@@ -17,46 +17,57 @@ export const SettingsPage: React.FC = () => {
   
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [health, setHealth] = useState<StorageHealth | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loadedSurveyId, setLoadedSurveyId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   
   const [purgeDate, setPurgeDate] = useState('');
   const [isPurgeModalOpen, setIsPurgeModalOpen] = useState(false);
   const [isPurging, setIsPurging] = useState(false);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [surveyRes, healthRes] = await Promise.all([
-          api.get(`/surveys/${surveyId}`),
-          api.get('/storage/health')
-        ]);
-        setSurvey(surveyRes.data.survey);
-        setHealth(healthRes.data);
-      } catch {
-        addToast('Failed to load settings', 'error');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
-  }, [surveyId, addToast]);
+  const fetchData = useCallback(async () => {
+    if (!surveyId) return;
+    try {
+      const [surveyRes, healthRes] = await Promise.all([
+        api.get(`/surveys/${surveyId}`),
+        api.get('/storage/health')
+      ]);
+      setSurvey(surveyRes.data.survey);
+      setHealth(healthRes.data);
+      setLoadError(false);
+    } catch {
+      setSurvey(null);
+      setHealth(null);
+      setLoadError(true);
+      addToast('Failed to load settings', 'error');
+    } finally {
+      setLoadedSurveyId(surveyId);
+    }
+  }, [addToast, surveyId]);
 
-  const handleBackup = () => {
-    const url = `${api.defaults.baseURL}/surveys/${surveyId}/responses/export/csv`;
-    const token = localStorage.getItem('token');
-    
-    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then(res => res.blob())
-      .then(blob => {
-        const a = document.createElement('a');
-        a.href = window.URL.createObjectURL(blob);
-        a.download = `backup_${survey?.title.replace(/[^a-z0-9]/gi, '_')}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        addToast('Backup downloaded. You may now safely purge old records.', 'success');
-      })
-      .catch(() => addToast('Backup export failed', 'error'));
+  useEffect(() => { void fetchData(); }, [fetchData]);
+
+  const isLoading = Boolean(surveyId) && loadedSurveyId !== surveyId;
+  const retryLoad = () => {
+    setLoadError(false);
+    setLoadedSurveyId(null);
+    void fetchData();
+  };
+
+  const handleBackup = async () => {
+    try {
+      const response = await api.get(`/surveys/${surveyId}/responses/export/csv`, { responseType: 'blob' });
+      const objectUrl = window.URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `backup_${survey?.title.replace(/[^a-z0-9]/gi, '_') || 'survey'}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 0);
+      addToast('Backup downloaded. You may now safely purge old records.', 'success');
+    } catch {
+      addToast('Backup export failed', 'error');
+    }
   };
 
   const handlePurge = async () => {
@@ -83,8 +94,19 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  if (isLoading || !survey || !health) {
+  if (isLoading) {
     return <AppShell><div className="flex h-full items-center justify-center"><Spinner size="lg" /></div></AppShell>;
+  }
+
+  if (loadError || !survey || !health) {
+    return (
+      <AppShell>
+        <div role="alert" className="rounded-2xl border border-[#f2c7c3] bg-[#fff7f6] px-6 py-10 text-center">
+          <h3 className="text-lg font-extrabold text-[#8f1d14]">Failed to load settings</h3>
+          <Button variant="outline" className="mt-5" onClick={retryLoad}>Try again</Button>
+        </div>
+      </AppShell>
+    );
   }
 
   const getHealthColor = () => {

@@ -16,6 +16,8 @@ exports.getAnalytics = async (req, res, next) => {
         surveyId: survey._id,
         title: survey.title,
         totalResponses: 0,
+        lastResponseAt: null,
+        responseOverTime: [],
         questions: survey.questions.map((q) => ({
           id: q.id,
           title: q.title,
@@ -24,6 +26,31 @@ exports.getAnalytics = async (req, res, next) => {
         })),
       });
     }
+
+    const [responseOverTime, latestResponse] = await Promise.all([
+      Response.aggregate([
+        { $match: {
+          surveyId: new mongoose.Types.ObjectId(req.params.id),
+          'metadata.submittedAt': { $type: 'date' },
+        } },
+        { $group: {
+          _id: {
+            $dateToString: {
+              format: '%Y-%m-%d',
+              date: '$metadata.submittedAt',
+              timezone: 'UTC',
+            },
+          },
+          count: { $sum: 1 },
+        }},
+        { $sort: { _id: 1 } },
+        { $project: { _id: 0, date: '$_id', count: 1 } },
+      ]),
+      Response.findOne({ surveyId: req.params.id })
+        .sort({ 'metadata.submittedAt': -1 })
+        .select('metadata.submittedAt')
+        .lean(),
+    ]);
 
     // Compute average completion time
     const timeAgg = await Response.aggregate([
@@ -143,6 +170,8 @@ exports.getAnalytics = async (req, res, next) => {
       title: survey.title,
       totalResponses: responseCount,
       completionStats,
+      lastResponseAt: latestResponse?.metadata?.submittedAt || null,
+      responseOverTime,
       questions: questionAnalytics,
     });
   } catch (err) {

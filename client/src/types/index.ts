@@ -140,6 +140,8 @@ export interface AnalyticsData {
   surveyId: string;
   title: string;
   totalResponses: number;
+  lastResponseAt?: string | null;
+  responseOverTime?: { date: string; count: number }[];
   completionStats?: {
     avgTime: number;
     minTime: number;

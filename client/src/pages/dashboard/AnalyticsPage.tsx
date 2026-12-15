@@ -11,14 +11,6 @@ import api from '../../lib/api';
 
 const chartColors = ['#3b62c4', '#14214a', '#fdb92b', '#1f9d6a', '#7b8ed1', '#d9534f'];
 
-type AnalyticsResponse = AnalyticsData & {
-  completionRate?: number;
-  averageTime?: number;
-  averageCompletionTime?: number;
-  lastResponseAt?: string;
-  responseOverTime?: { date: string; count: number }[];
-};
-
 const formatDuration = (seconds?: number) => {
   if (!seconds) return null;
   const minutes = Math.floor(seconds / 60);
@@ -44,7 +36,7 @@ export const AnalyticsPage: React.FC = () => {
   const navigate = useNavigate();
   const { addToast } = useToast();
   const [survey, setSurvey] = useState<Survey | null>(null);
-  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [range, setRange] = useState(30);
@@ -124,9 +116,8 @@ export const AnalyticsPage: React.FC = () => {
   if (!survey || !analytics) return null;
 
   const hasResponses = analytics.totalResponses > 0;
-  const completionRate = analytics.completionRate ?? (analytics as any).completionStats?.completionRate;
-  const averageTime = analytics.averageTime ?? analytics.averageCompletionTime ?? (analytics as any).completionStats?.avgTime;
-  const lastResponse = analytics.lastResponseAt ?? (analytics as any).lastResponse;
+  const averageTime = analytics.completionStats?.avgTime;
+  const lastResponse = analytics.lastResponseAt ?? undefined;
 
   return (
     <AppShell survey={survey}>
@@ -155,7 +146,7 @@ export const AnalyticsPage: React.FC = () => {
           <>
             <div className="analytics-stat-grid">
               <StatCard icon={Users} label="Responses" value={analytics.totalResponses ? analytics.totalResponses.toLocaleString() : null} helper={analytics.totalResponses ? undefined : 'No data yet'} tint="blue" />
-              <StatCard icon={Percent} label="Completion rate" value={completionRate == null ? null : `${Math.round(completionRate)}%`} helper={completionRate == null ? 'No data yet' : undefined} tint="green" />
+              <StatCard icon={Percent} label="Completion rate" value="—" tint="green" />
               <StatCard icon={Clock3} label="Average time" value={formatDuration(averageTime)} helper={averageTime == null ? 'No data yet' : 'Per response'} tint="amber" />
               <StatCard icon={BarChart3} label="Last response" value={formatRelativeDate(lastResponse)} helper={lastResponse ? undefined : 'No data yet'} title={lastResponse ? formatDate(lastResponse) || undefined : undefined} tint="violet" />
             </div>

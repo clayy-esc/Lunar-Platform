@@ -66,6 +66,12 @@ export const FormBuilderPage: React.FC = () => {
 
   const recentlyDeletedRef = useRef<{ question: Question; index: number } | null>(null);
   const dragHandleRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const surveyRef = useRef<Survey | null>(null);
+  const dirtyRevisionRef = useRef(0);
+  const isDirtyRef = useRef(false);
+  const isMountedRef = useRef(false);
+  const saveOperationRef = useRef<Promise<boolean> | null>(null);
+  const saveDraftRef = useRef<() => Promise<boolean>>(async () => false);
 
   useEffect(() => {
     api
@@ -75,7 +81,9 @@ export const FormBuilderPage: React.FC = () => {
         const normalizedQuestions = (rawSurvey.questions || []).map((q: any, i: number) =>
           normalizeQuestion(q, i)
         );
-        setSurvey({ ...rawSurvey, questions: normalizedQuestions });
+        const nextSurvey = { ...rawSurvey, questions: normalizedQuestions };
+        surveyRef.current = nextSurvey;
+        setSurvey(nextSurvey);
       })
       .catch(() => {
         addToast('Failed to load survey', 'error');
@@ -86,9 +94,24 @@ export const FormBuilderPage: React.FC = () => {
 
   const selectedQuestion = survey?.questions[selectedIndex];
 
+  const markDirty = () => {
+    dirtyRevisionRef.current += 1;
+    isDirtyRef.current = true;
+    setIsDirty(true);
+    setSaveState('idle');
+  };
+
+  const updateSurveyData = (update: (current: Survey) => Survey) => {
+    const current = surveyRef.current;
+    if (!current) return;
+    const next = update(current);
+    surveyRef.current = next;
+    setSurvey(next);
+    markDirty();
+  };
+
   const updateQuestion = (id: string, patch: Partial<Question>) => {
-    setSurvey((current) => {
-      if (!current) return current;
+    updateSurveyData((current) => {
       const questions = current.questions.map((q) => {
         if (q.id !== id) return q;
         const updated = { ...q, ...patch };
@@ -106,14 +129,10 @@ export const FormBuilderPage: React.FC = () => {
       });
       return { ...current, questions };
     });
-    setIsDirty(true);
-    setSaveState('idle');
   };
 
   const updateSurvey = (changes: Partial<Survey>) => {
-    setSurvey((current) => (current ? { ...current, ...changes } : current));
-    setIsDirty(true);
-    setSaveState('idle');
+    updateSurveyData((current) => ({ ...current, ...changes }));
   };
 
   const addQuestion = (type: QuestionType, displayType?: string) => {
@@ -137,13 +156,11 @@ export const FormBuilderPage: React.FC = () => {
       onClick: () => {
         if (recentlyDeletedRef.current) {
           const { question, index: restoreIdx } = recentlyDeletedRef.current;
-          setSurvey((curr) => {
-            if (!curr) return curr;
+          updateSurveyData((curr) => {
             const restored = [...curr.questions];
             restored.splice(restoreIdx, 0, question);
             return { ...curr, questions: restored };
           });
-          setIsDirty(true);
           setSelectedIndex(restoreIdx);
           addToast('Question restored', 'success');
         }
@@ -252,26 +269,72 @@ export const FormBuilderPage: React.FC = () => {
     applyQuestionTypeChange(id, newType);
   };
 
-  const saveDraft = useCallback(async () => {
-    if (!survey || !isDirty) return;
-    setSaveState('saving');
-    try {
-      await api.put(`/surveys/${survey._id}`, {
-        title: survey.title,
-        description: survey.description,
-        questions: survey.questions,
-        logic: survey.logic,
-        theme: survey.theme,
-        settings: survey.settings,
-      });
-      setIsDirty(false);
-      setSaveState('saved');
-      setSavedAt(new Date());
-    } catch (error: any) {
-      setSaveState('error');
-      addToast(error.response?.data?.error || 'Failed to save draft', 'error');
-    }
-  }, [survey, isDirty, addToast]);
+  const saveDraft = useCallback((): Promise<boolean> => {
+    if (saveOperationRef.current) return saveOperationRef.current;
+
+    const operation = (async () => {
+      while (isDirtyRef.current) {
+        const snapshot = surveyRef.current;
+        if (!snapshot) return false;
+        const revision = dirtyRevisionRef.current;
+
+        if (isMountedRef.current) setSaveState('saving');
+        try {
+          await api.put(`/surveys/${snapshot._id}`, {
+            title: snapshot.title,
+            description: snapshot.description,
+            questions: snapshot.questions,
+            logic: snapshot.logic,
+            theme: snapshot.theme,
+            settings: snapshot.settings,
+          });
+        } catch (error: any) {
+          if (isMountedRef.current) {
+            setSaveState('error');
+            addToast(error.response?.data?.error || 'Failed to save draft', 'error');
+          } else {
+            console.error('Failed to save draft while leaving the builder', error);
+          }
+          return false;
+        }
+
+        if (revision === dirtyRevisionRef.current) {
+          isDirtyRef.current = false;
+          if (isMountedRef.current) {
+            setIsDirty(false);
+            setSaveState('saved');
+            setSavedAt(new Date());
+          }
+        }
+      }
+
+      return true;
+    })();
+
+    saveOperationRef.current = operation;
+    void operation.then(
+      () => {
+        if (saveOperationRef.current === operation) saveOperationRef.current = null;
+      },
+      (error) => {
+        if (saveOperationRef.current === operation) saveOperationRef.current = null;
+        console.error('Unexpected draft save failure', error);
+      }
+    );
+    return operation;
+  }, [addToast]);
+
+  useEffect(() => {
+    saveDraftRef.current = saveDraft;
+  }, [saveDraft]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (isDirtyRef.current) void saveDraftRef.current();
+    };
+  }, []);
 
   useEffect(() => {
     if (!isDirty || !survey || isLoading) return;
@@ -340,10 +403,19 @@ export const FormBuilderPage: React.FC = () => {
 
     setIsPublishing(true);
     try {
-      if (isDirty) await saveDraft();
-      const res = await api.post(`/surveys/${survey._id}/publish`);
-      setSurvey(res.data.survey);
-      setIsDirty(false);
+      if (isDirtyRef.current && !(await saveDraft())) return;
+      const currentSurvey = surveyRef.current;
+      if (!currentSurvey) return;
+      const res = await api.post(`/surveys/${currentSurvey._id}/publish`);
+      const latestSurvey = surveyRef.current || currentSurvey;
+      const publishedSurvey = {
+        ...latestSurvey,
+        status: res.data.survey.status,
+        publicSlug: res.data.survey.publicSlug,
+        updatedAt: res.data.survey.updatedAt,
+      };
+      surveyRef.current = publishedSurvey;
+      setSurvey(publishedSurvey);
       addToast('Survey published successfully!', 'success');
     } catch (error: any) {
       addToast(error.response?.data?.error || 'Failed to publish survey', 'error');
@@ -357,7 +429,14 @@ export const FormBuilderPage: React.FC = () => {
     setIsUnpublishing(true);
     try {
       const res = await api.post(`/surveys/${survey._id}/unpublish`);
-      setSurvey(res.data.survey);
+      const latestSurvey = surveyRef.current || survey;
+      const unpublishedSurvey = {
+        ...latestSurvey,
+        status: res.data.survey.status,
+        updatedAt: res.data.survey.updatedAt,
+      };
+      surveyRef.current = unpublishedSurvey;
+      setSurvey(unpublishedSurvey);
       addToast('Survey unpublished', 'success');
     } catch (error: any) {
       addToast(error.response?.data?.error || 'Failed to unpublish survey', 'error');

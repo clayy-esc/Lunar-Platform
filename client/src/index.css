@@ -2471,6 +2471,11 @@ textarea:focus {
   background: #e9f6ef;
 }
 
+.survey-status-pill.closed {
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+
 .glass-button {
   border-radius: 0.5rem;
   box-shadow: none;
@@ -3294,6 +3299,11 @@ textarea {
 .survey-status-pill.published {
   color: #a4dfbc;
   background: rgb(65 139 91 / 18%);
+}
+
+.survey-status-pill.closed {
+  color: var(--cream);
+  background: rgb(245 242 235 / 14%);
 }
 
 .glass-button--primary,
