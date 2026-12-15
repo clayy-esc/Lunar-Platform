@@ -289,7 +289,7 @@ export const LogicFlowPage: React.FC = () => {
                         <label className="text-xs font-semibold text-[#66718a]">If</label>
                         <Select
                           value={rule.sourceQuestionId}
-                          onChange={(e) => updateRule(rule.id, { sourceQuestionId: e.target.value })}
+                          onValueChange={(sourceQuestionId) => updateRule(rule.id, { sourceQuestionId })}
                           options={questionOptions}
                           className="mt-1 h-8 text-sm"
                         />
@@ -298,7 +298,7 @@ export const LogicFlowPage: React.FC = () => {
                         <div className="flex-1">
                           <Select
                             value={rule.condition}
-                            onChange={(e) => updateRule(rule.id, { condition: e.target.value as any })}
+                            onValueChange={(condition) => updateRule(rule.id, { condition: condition as any })}
                             options={[
                               { label: 'is', value: 'equals' },
                               { label: 'is not', value: 'not_equals' },
@@ -322,7 +322,7 @@ export const LogicFlowPage: React.FC = () => {
                         <label className="text-xs font-semibold text-[#66718a]">Then go to</label>
                         <Select
                           value={rule.targetQuestionId}
-                          onChange={(e) => updateRule(rule.id, { targetQuestionId: e.target.value })}
+                          onValueChange={(targetQuestionId) => updateRule(rule.id, { targetQuestionId })}
                           options={targetOptions}
                           className="mt-1 h-8 border-primary/50 text-sm focus:border-primary"
                         />

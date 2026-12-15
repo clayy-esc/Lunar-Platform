@@ -559,15 +559,15 @@ export const PublicSurveyPage: React.FC = () => {
   }
 
   const configuredTheme: SurveyTheme = survey.theme || {
-    primaryColor: '#4169b2',
-    backgroundColor: '#fff9f0',
+    primaryColor: '#151925',
+    backgroundColor: '#f5f2eb',
     fontFamily: 'Open Sans',
     layout: 'single_page',
     customCSS: '',
   };
 
-  const primaryColor = configuredTheme.primaryColor || configuredTheme.lightPrimaryColor || '#4169b2';
-  const backgroundColor = configuredTheme.backgroundColor || configuredTheme.lightBackgroundColor || '#fff9f0';
+  const primaryColor = configuredTheme.primaryColor || configuredTheme.lightPrimaryColor || '#151925';
+  const backgroundColor = configuredTheme.backgroundColor || configuredTheme.lightBackgroundColor || '#f5f2eb';
   const FONT_STACKS: Record<string, string> = {
     'Open Sans': "'Open Sans', 'Helvetica Neue', Arial, sans-serif",
     'Aptos': "'Aptos', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
@@ -990,7 +990,7 @@ export const PublicSurveyPage: React.FC = () => {
           {/* Brand Row */}
           <div className="mb-6 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <span className="survey-wordmark">Lunar</span>
+              <img className="survey-wordmark" src="/Lunar.png" alt="Lunar" />
             </div>
             <span className="public-survey-secure-badge"><span aria-hidden="true">✓</span> Secure response</span>
           </div>

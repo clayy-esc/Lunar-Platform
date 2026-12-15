@@ -17,7 +17,7 @@ type ThemeDraft = {
 };
 
 const palettes = [
-  { id: 'lunar-navy', name: 'Lunar Navy', description: 'Clear, confident, and unmistakably Lunar.', swatches: ['#14214A', '#3B62C4', '#F4F6FD'], values: { primaryColor: '#3B62C4', backgroundColor: '#F4F6FD' } },
+  { id: 'lunar-navy', name: 'Lunar Navy', description: 'Deep navy, warm cream, and a restrained gold accent.', swatches: ['#151925', '#D6BC8A', '#F5F2EB'], values: { primaryColor: '#151925', backgroundColor: '#F5F2EB' } },
   { id: 'orchid-violet', name: 'Orchid Violet', description: 'A thoughtful violet for creative teams.', swatches: ['#542B9A', '#8B5CF6', '#F7F2FF'], values: { primaryColor: '#7C3AED', backgroundColor: '#FAF5FF' } },
   { id: 'oceanic-ice', name: 'Oceanic Ice', description: 'Fresh, open, and easy to read.', swatches: ['#075985', '#0284C7', '#EFF9FF'], values: { primaryColor: '#0284C7', backgroundColor: '#F0F9FF' } },
   { id: 'emerald-mint', name: 'Emerald Mint', description: 'Warm clarity with a positive signal.', swatches: ['#116149', '#1F9D6A', '#EFFBF5'], values: { primaryColor: '#1F9D6A', backgroundColor: '#F0FDF4' } },
@@ -44,8 +44,8 @@ export const ThemePage: React.FC = () => {
   const [previewQuestionIdx, setPreviewQuestionIdx] = useState(0);
   const [previewAnswers, setPreviewAnswers] = useState<Record<string, string>>({ sample: 'Very satisfied' });
   const [theme, setTheme] = useState<ThemeDraft>({
-    primaryColor: '#3B62C4',
-    backgroundColor: '#F4F6FD',
+    primaryColor: '#151925',
+    backgroundColor: '#F5F2EB',
     fontFamily: 'Open Sans',
     layout: 'single_page',
     roundness: 'rounded',
@@ -61,8 +61,8 @@ export const ThemePage: React.FC = () => {
         if (current.theme) {
           setTheme((previous) => ({
             ...previous,
-            primaryColor: current.theme.primaryColor || '#3B62C4',
-            backgroundColor: current.theme.backgroundColor || '#F4F6FD',
+            primaryColor: current.theme.primaryColor || '#151925',
+            backgroundColor: current.theme.backgroundColor || '#F5F2EB',
             fontFamily: current.theme.fontFamily || 'Open Sans',
             layout: current.theme.layout || 'single_page',
             roundness: current.theme.roundness || 'rounded',
@@ -95,8 +95,8 @@ export const ThemePage: React.FC = () => {
   const resetTheme = () => {
     setSelectedPalette('lunar-navy');
     setTheme({
-      primaryColor: '#3B62C4',
-      backgroundColor: '#F4F6FD',
+      primaryColor: '#151925',
+      backgroundColor: '#F5F2EB',
       fontFamily: 'Open Sans',
       layout: 'single_page',
       roundness: 'rounded',

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal } from './Modal';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './dialog';
 import { Button } from './Button';
 import { Input } from './Input';
 import { AlertTriangle } from 'lucide-react';
@@ -39,47 +39,52 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title}>
-      <div className="space-y-4 pt-2">
-        <div className="flex items-start gap-4">
-          {isDestructive && (
-            <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-600 rounded-2xl shrink-0">
-              <AlertTriangle className="w-5 h-5" />
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-3">
+            {isDestructive && (
+              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600">
+                <AlertTriangle className="size-5" aria-hidden="true" />
+              </span>
+            )}
+            {title}
+          </DialogTitle>
+          <DialogDescription className="pt-1">{description}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 p-6 pt-4">
+          {requiredTypedConfirmation && (
+            <div>
+              <p className="mb-2 text-sm font-medium">
+                To confirm, type{' '}
+                <span className="rounded bg-muted px-1 py-0.5 font-bold text-foreground">
+                  {requiredTypedConfirmation}
+                </span>{' '}
+                below:
+              </p>
+              <Input
+                value={typed}
+                onChange={(event) => setTyped(event.target.value)}
+                placeholder={requiredTypedConfirmation}
+                aria-label={`Type ${requiredTypedConfirmation} to confirm`}
+              />
             </div>
           )}
-          <div className="space-y-3 flex-1">
-            <p className="text-sm text-muted-foreground">{description}</p>
-            
-            {requiredTypedConfirmation && (
-              <div className="mt-4">
-                <p className="text-sm font-medium mb-2">
-                  To confirm, type <span className="bg-muted px-1 py-0.5 rounded text-foreground font-bold">{requiredTypedConfirmation}</span> below:
-                </p>
-                <Input
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
-                  placeholder={requiredTypedConfirmation}
-                  
-                />
-              </div>
-            )}
+          <div className="flex justify-end gap-3 border-t border-border pt-4">
+            <Button variant="outline" onClick={onClose} disabled={isLoading}>
+              {cancelText}
+            </Button>
+            <Button
+              variant={isDestructive ? 'danger' : 'primary'}
+              onClick={handleConfirm}
+              disabled={!canConfirm || isLoading}
+              isLoading={isLoading}
+            >
+              {confirmText}
+            </Button>
           </div>
         </div>
-
-        <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-border">
-          <Button variant="outline" onClick={onClose} disabled={isLoading}>
-            {cancelText}
-          </Button>
-          <Button 
-            variant={isDestructive ? 'danger' : 'primary'} 
-            onClick={handleConfirm}
-            disabled={!canConfirm || isLoading}
-            isLoading={isLoading}
-          >
-            {confirmText}
-          </Button>
-        </div>
-      </div>
-    </Modal>
+      </DialogContent>
+    </Dialog>
   );
 };

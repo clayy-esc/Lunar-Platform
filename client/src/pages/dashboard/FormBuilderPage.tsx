@@ -615,7 +615,7 @@ export const FormBuilderPage: React.FC = () => {
                   label="Required"
                   description="Respondents must answer"
                   checked={selectedQuestion.required}
-                  onChange={(event) => updateQuestion(selectedQuestion.id, { required: event.target.checked })}
+                  onCheckedChange={(required) => updateQuestion(selectedQuestion.id, { required })}
                 />
 
                 {['single_choice', 'multi_choice', 'dropdown', 'multiple_choice', 'checkboxes'].includes(
@@ -627,10 +627,10 @@ export const FormBuilderPage: React.FC = () => {
                         label="Shuffle options"
                         description="Show options in a different order"
                         checked={Boolean(selectedQuestion.shuffle || selectedQuestion.config?.shuffle)}
-                        onChange={(event) =>
+                        onCheckedChange={(shuffle) =>
                           updateQuestion(selectedQuestion.id, {
-                            shuffle: event.target.checked,
-                            config: { ...selectedQuestion.config, shuffle: event.target.checked },
+                            shuffle,
+                            config: { ...selectedQuestion.config, shuffle },
                           })
                         }
                       />
@@ -638,7 +638,7 @@ export const FormBuilderPage: React.FC = () => {
                         label='Allow "Other"'
                         description="Let respondents type an unlisted answer"
                         checked={Boolean(selectedQuestion.allowOther)}
-                        onChange={(event) => updateQuestion(selectedQuestion.id, { allowOther: event.target.checked })}
+                        onCheckedChange={(allowOther) => updateQuestion(selectedQuestion.id, { allowOther })}
                       />
                     </>
                   )}

@@ -1,5 +1,22 @@
 import React, { InputHTMLAttributes, forwardRef, useId, useState } from 'react';
 import { AlertCircle, ArrowUp, Eye, EyeOff } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const InputPrimitive = React.forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
+  ({ className, type, ...props }, ref) => (
+    <input
+      ref={ref}
+      type={type}
+      data-slot="input"
+      className={cn(
+        'flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none transition-[color,box-shadow] file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20',
+        className
+      )}
+      {...props}
+    />
+  )
+);
+InputPrimitive.displayName = 'InputPrimitive';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -72,7 +89,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               {label}
             </label>
           )}
-          <input
+          <InputPrimitive
             ref={ref}
             id={inputId}
             aria-describedby={describedByParts.length ? describedByParts.join(' ') : undefined}
@@ -92,13 +109,16 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               if (capsLockOn) setCapsLockOn(false);
               onBlur?.(event);
             }}
-            className={`glass-input flex w-full border bg-white text-slate-900 ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[#6b7699] focus-visible:outline-none focus-visible:bg-white focus-visible:border-[#3b62c4] focus-visible:ring-4 focus-visible:ring-[#3b62c4]/20 disabled:cursor-not-allowed disabled:opacity-50 transition-all ${
+            className={cn(
+              'glass-input flex w-full border bg-white text-slate-900 ring-offset-background placeholder:text-[#6b7699] focus-visible:outline-none focus-visible:bg-white focus-visible:border-[#3b62c4] focus-visible:ring-4 focus-visible:ring-[#3b62c4]/20 transition-all',
               authStyle
                 ? 'h-16 rounded-2xl border-slate-200/90 px-5 pb-1.5 pt-6 text-base placeholder:text-transparent'
-                : 'h-12 rounded-xl border-[#e3e8f6] px-4 py-2 text-[15px]'
-            } ${icon ? 'pl-10' : ''} ${isPassword ? 'pr-11' : ''} ${
-              error ? 'border-rose-500 focus-visible:border-rose-500 focus-visible:ring-rose-500/15' : ''
-            } ${className}`}
+                : 'h-12 rounded-xl border-[#e3e8f6] px-4 py-2 text-[15px]',
+              icon && 'pl-10',
+              isPassword && 'pr-11',
+              error && 'border-rose-500 focus-visible:border-rose-500 focus-visible:ring-rose-500/15',
+              className
+            )}
             {...props}
             type={inputType}
           />

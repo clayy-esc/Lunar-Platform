@@ -67,7 +67,7 @@ export const ForgotPasswordPage: React.FC = () => {
   if (success) {
     return (
       <AuthLayout variant="forgot">
-        <section className="auth-panel auth-form-panel auth-state-panel text-center" aria-labelledby="reset-success-heading">
+        <section className="auth-form-panel auth-state-panel text-center" aria-labelledby="reset-success-heading">
           <div className="auth-heading">
             <div className="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
               <span>✓</span> Reset successful
@@ -102,7 +102,7 @@ export const ForgotPasswordPage: React.FC = () => {
 
   return (
     <AuthLayout variant="forgot">
-      <section className="auth-panel auth-form-panel" aria-labelledby="forgot-heading">
+      <section className="auth-form-panel" aria-labelledby="forgot-heading">
         <div className="auth-heading">
           <h1 id="forgot-heading">Reset your password</h1>
           <p>Enter your email and recovery details to regain access.</p>

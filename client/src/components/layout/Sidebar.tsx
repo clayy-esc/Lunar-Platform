@@ -64,7 +64,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ surveyId, surveyTitle, onLogou
       <aside id="survey-navigation" aria-label="Survey navigation" className={`app-sidebar fixed inset-y-0 left-0 z-40 flex h-full w-64 shrink-0 -translate-x-full flex-col transition-transform duration-200 ease-out md:static md:w-56 md:translate-x-0 md:transition-none ${isMobileOpen ? 'translate-x-0' : ''}`}>
         <div className="flex h-16 items-center border-b border-white/10 px-4">
           <div className="sidebar-brand" aria-label="Lunar survey workspace">
-            <span className="sidebar-brand-name">Lunar</span>
+            <img className="sidebar-brand-logo" src="/Lunar.png" alt="Lunar" />
             <span className="sidebar-brand-product">Survey workspace</span>
           </div>
           <button

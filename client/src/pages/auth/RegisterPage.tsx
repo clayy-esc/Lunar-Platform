@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, KeyRound, LockKeyhole, Mail, UserRound } from 'lucide-react';
+import { KeyRound, LockKeyhole, Mail } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { PasswordStrength } from '../../components/ui/PasswordStrength';
@@ -14,44 +14,29 @@ import { AuthLayout } from '../../components/layout/AuthLayout';
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const RegisterPage: React.FC = () => {
-  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
-  const [confirmError, setConfirmError] = useState('');
-  const [confirmTouched, setConfirmTouched] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const confirmRef = useRef<HTMLInputElement>(null);
   const { login } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
-  const passwordsMatch = Boolean(confirmPassword && password === confirmPassword);
-
   const validate = () => {
     const nextEmailError = emailPattern.test(email.trim()) ? '' : 'Enter an email address in the format name@example.com';
     const nextPasswordError = password.length >= 8 ? '' : 'Use at least 8 characters for your password';
-    const nextConfirmError = !confirmPassword
-      ? 'Confirm your password'
-      : password !== confirmPassword
-        ? 'Passwords do not match'
-        : '';
 
     setEmailError(nextEmailError);
     setPasswordError(nextPasswordError);
-    setConfirmError(nextConfirmError);
-    setConfirmTouched(true);
 
     if (nextEmailError) emailRef.current?.focus();
     else if (nextPasswordError) passwordRef.current?.focus();
-    else if (nextConfirmError) confirmRef.current?.focus();
 
-    return !nextEmailError && !nextPasswordError && !nextConfirmError;
+    return !nextEmailError && !nextPasswordError;
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -79,22 +64,10 @@ export const RegisterPage: React.FC = () => {
         <form onSubmit={handleSubmit} noValidate className="auth-form">
           <div className="auth-field-region auth-register-fields">
             <Input
-              id="full-name"
-              type="text"
-              label="Full name"
-              placeholder="Your name"
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
-              icon={<UserRound className="h-[18px] w-[18px]" aria-hidden="true" />}
-              autoComplete="name"
-              disabled={isLoading}
-            />
-            <Input
               ref={emailRef}
               id="register-email"
               type="email"
               label="Email address"
-              hint="name@example.com"
               placeholder="name@example.com"
               value={email}
               onChange={(event) => {
@@ -107,7 +80,7 @@ export const RegisterPage: React.FC = () => {
                 }
               }}
               error={emailError}
-              icon={<Mail className="h-[18px] w-[18px]" aria-hidden="true" />}
+              icon={<Mail className="h-4.5 w-4.5" aria-hidden="true" />}
               autoComplete="email"
               required
               disabled={isLoading}
@@ -123,9 +96,6 @@ export const RegisterPage: React.FC = () => {
                 const next = event.target.value;
                 setPassword(next);
                 if (passwordError && next.length >= 8) setPasswordError('');
-                if (confirmTouched && confirmPassword) {
-                  setConfirmError(next === confirmPassword ? '' : 'Passwords do not match');
-                }
               }}
               onBlur={() => {
                 if (password && password.length < 8) {
@@ -134,47 +104,13 @@ export const RegisterPage: React.FC = () => {
               }}
               error={passwordError}
               aria-describedby="register-password-strength"
-              icon={<LockKeyhole className="h-[18px] w-[18px]" aria-hidden="true" />}
+              icon={<LockKeyhole className="h-4.5 w-4.5" aria-hidden="true" />}
               autoComplete="new-password"
               required
               minLength={8}
               disabled={isLoading}
             />
             <PasswordStrength id="register-password-strength" password={password} />
-            <div>
-              <Input
-                ref={confirmRef}
-                id="confirm-password"
-                type="password"
-                label="Confirm password"
-                placeholder="Re-enter your password"
-                value={confirmPassword}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  setConfirmPassword(next);
-                  if (confirmTouched) {
-                    setConfirmError(!next || password === next ? '' : 'Passwords do not match');
-                  }
-                }}
-                onBlur={() => {
-                  if (confirmPassword) {
-                    setConfirmTouched(true);
-                    setConfirmError(password === confirmPassword ? '' : 'Passwords do not match');
-                  }
-                }}
-                error={confirmError}
-                icon={<LockKeyhole className="h-[18px] w-[18px]" aria-hidden="true" />}
-                autoComplete="new-password"
-                required
-                disabled={isLoading}
-              />
-              {passwordsMatch && !confirmError && (
-                <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-[#1f9d6a]">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Passwords match
-                </p>
-              )}
-            </div>
           </div>
           <Button type="submit" size="lg" className="auth-primary-button w-full" isLoading={isLoading}>
             {isLoading ? 'Creating account…' : 'Create account'}

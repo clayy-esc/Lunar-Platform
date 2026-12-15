@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Input } from './Input';
 import { Button } from './Button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './Table';
 
 export interface Column<T> {
   header: string;
@@ -66,11 +67,11 @@ export function DataTable<T>({
       )}
 
       <div className="rounded-md border border-border overflow-x-auto bg-card">
-        <table className="w-full text-sm text-left">
-          <thead className="text-[13px] font-semibold text-muted-foreground bg-muted/50 border-b border-border">
-            <tr>
+        <Table>
+          <TableHeader className="bg-muted/50 text-[13px] font-semibold">
+            <TableRow>
               {onToggleSelectAll && (
-                <th className="px-4 py-3 w-10">
+                <TableHead className="h-auto w-10 px-4 py-3">
                   <input 
                     type="checkbox" 
                     className="rounded border-border text-primary focus:ring-primary"
@@ -80,59 +81,59 @@ export function DataTable<T>({
                     }}
                     onChange={onToggleSelectAll}
                   />
-                </th>
+                </TableHead>
               )}
               {columns.map((col, i) => (
-                <th key={i} className={`px-4 py-3 font-medium ${col.className || ''}`}>
+                <TableHead key={i} className={`h-auto px-4 py-3 font-medium ${col.className || ''}`}>
                   {col.header}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {isLoading ? (
-              <tr>
-                <td colSpan={columns.length + (onToggleSelectAll ? 1 : 0)} className="px-4 py-8 text-center text-muted-foreground">
+              <TableRow>
+                <TableCell colSpan={columns.length + (onToggleSelectAll ? 1 : 0)} className="px-4 py-8 text-center text-muted-foreground">
                   Loading data...
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : data.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length + (onToggleSelectAll ? 1 : 0)} className="px-4 py-8 text-center text-muted-foreground">
+              <TableRow>
+                <TableCell colSpan={columns.length + (onToggleSelectAll ? 1 : 0)} className="px-4 py-8 text-center text-muted-foreground">
                   No results found.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               data.map((row) => {
                 const id = keyExtractor(row);
                 const isSelected = selectedIds?.has(id);
                 return (
-                  <tr 
+                  <TableRow
                     key={id} 
-                    className={`border-b border-border last:border-0 hover:bg-muted/50 transition-colors ${onRowClick ? 'cursor-pointer' : ''} ${isSelected ? 'bg-primary/5' : ''}`}
+                    className={`${onRowClick ? 'cursor-pointer' : ''} ${isSelected ? 'bg-primary/5' : ''}`}
                     onClick={() => onRowClick?.(row)}
                   >
                     {onToggleSelectRow && (
-                      <td className="px-4 py-3 w-10" onClick={(e) => e.stopPropagation()}>
+                      <TableCell className="w-10 px-4 py-3" onClick={(e) => e.stopPropagation()}>
                         <input 
                           type="checkbox"
                           className="rounded border-border text-primary focus:ring-primary"
                           checked={isSelected || false}
                           onChange={() => onToggleSelectRow(id)}
                         />
-                      </td>
+                      </TableCell>
                     )}
                     {columns.map((col, i) => (
-                      <td key={i} className={`px-4 py-3 ${col.className || ''}`}>
+                      <TableCell key={i} className={`px-4 py-3 ${col.className || ''}`}>
                         {typeof col.accessor === 'function' ? col.accessor(row) : (row as any)[col.accessor]}
-                      </td>
+                      </TableCell>
                     ))}
-                  </tr>
+                  </TableRow>
                 );
               })
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {onPageChange && totalPages > 1 && (
