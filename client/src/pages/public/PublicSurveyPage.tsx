@@ -4,8 +4,13 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { Survey, LogicRule, SurveyTheme } from '../../types';
 import api from '../../lib/api';
 import { Button } from '../../components/ui/Button';
-import { ArrowLeft, ArrowUpRight, Check, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Check, RotateCcw } from 'lucide-react';
 import { evaluateBranchRule } from '../../../../shared/branchingLogic.mjs';
+import {
+  hasSurveyAnswerValue,
+  parseSurveyDraft,
+  updateOtherChoiceAnswer,
+} from './surveyDraft';
 
 const hashSeed = (input: string) => {
   let h = 2166136261;
@@ -27,18 +32,16 @@ const deterministicShuffle = <T,>(items: T[], seedStr: string): T[] => {
   return arr;
 };
 
-const hasAnswerValue = (value: any) =>
-  value !== undefined &&
-  value !== null &&
-  value !== '' &&
-  (!Array.isArray(value) || value.length > 0);
+const hasAnswerValue = hasSurveyAnswerValue;
 
 export const PublicSurveyPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const isPreview = searchParams.get('preview') === 'true';
+  const sessionKey = `${slug ?? ''}:${isPreview ? 'preview' : 'respondent'}`;
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [settledSessionKey, setSettledSessionKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
 
@@ -53,11 +56,34 @@ export const PublicSurveyPage: React.FC = () => {
   const [draftRestored, setDraftRestored] = useState(false);
   const [sessionSeed] = useState(() => Math.random().toString(36).slice(2, 10));
   const questionSectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const currentStepHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const completionHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const shouldFocusQuestionRef = useRef(false);
+  const activeSessionKeyRef = useRef(sessionKey);
+  activeSessionKeyRef.current = sessionKey;
 
   const draftStorageKey = slug && !isPreview ? `lunar_survey_draft_${slug}` : null;
 
   useEffect(() => {
+    let isActive = true;
+
     const fetchSurvey = async () => {
+      setIsLoading(true);
+      setSettledSessionKey(null);
+      setError(null);
+      setSurvey(null);
+      setSubmissionError(null);
+      setAnswers({});
+      setCurrentQuestionIndex(0);
+      setIsSubmitting(false);
+      setIsSubmitted(false);
+      setValidationError(null);
+      setInvalidQuestionId(null);
+      setHistory([]);
+      setHoveredRating({});
+      setDraftRestored(false);
+      shouldFocusQuestionRef.current = false;
+
       try {
         let endpoint = `/public/survey/${slug}`;
         if (isPreview) {
@@ -66,6 +92,8 @@ export const PublicSurveyPage: React.FC = () => {
         }
 
         const res = await api.get(endpoint, { params: { themeVersion: Date.now() } });
+        if (!isActive) return;
+
         const fetchedSurvey = res.data.survey;
 
         if (!isPreview && fetchedSurvey.status && fetchedSurvey.status !== 'published') {
@@ -76,16 +104,11 @@ export const PublicSurveyPage: React.FC = () => {
             try {
               const raw = window.localStorage.getItem(draftStorageKey);
               if (raw) {
-                const parsed = JSON.parse(raw);
-                if (parsed?.answers && Object.keys(parsed.answers).length > 0) {
-                  setAnswers(parsed.answers);
-                  if (
-                    typeof parsed.currentQuestionIndex === 'number' &&
-                    parsed.currentQuestionIndex >= 0 &&
-                    parsed.currentQuestionIndex < (fetchedSurvey.questions?.length || 1)
-                  ) {
-                    setCurrentQuestionIndex(parsed.currentQuestionIndex);
-                  }
+                const draft = parseSurveyDraft(raw, fetchedSurvey.questions || []);
+                if (draft) {
+                  setAnswers(draft.answers);
+                  setCurrentQuestionIndex(draft.currentQuestionIndex);
+                  setHistory(draft.history);
                   setDraftRestored(true);
                 }
               }
@@ -95,23 +118,38 @@ export const PublicSurveyPage: React.FC = () => {
           }
         }
       } catch (err: any) {
-        setError(err.response?.data?.error || 'Survey not found or is no longer available.');
+        if (isActive) {
+          setError(err.response?.data?.error || 'Survey not found or is no longer available.');
+        }
       } finally {
-        setIsLoading(false);
+        if (isActive) {
+          setIsLoading(false);
+          setSettledSessionKey(sessionKey);
+        }
       }
     };
-    fetchSurvey();
-  }, [slug, isPreview, draftStorageKey]);
+    void fetchSurvey();
+
+    return () => {
+      isActive = false;
+    };
+  }, [slug, isPreview, draftStorageKey, sessionKey]);
 
   // Persist non-preview progress to localStorage
   useEffect(() => {
-    if (!draftStorageKey || isLoading || isSubmitted) return;
+    if (
+      !draftStorageKey ||
+      isLoading ||
+      isSubmitted ||
+      !survey ||
+      settledSessionKey !== sessionKey
+    ) return;
     try {
       const hasAnyAnswer = Object.values(answers).some((val) => hasAnswerValue(val));
       if (hasAnyAnswer) {
         window.localStorage.setItem(
           draftStorageKey,
-          JSON.stringify({ answers, currentQuestionIndex, updatedAt: Date.now() })
+          JSON.stringify({ answers, currentQuestionIndex, history, updatedAt: Date.now() })
         );
       } else {
         window.localStorage.removeItem(draftStorageKey);
@@ -119,7 +157,17 @@ export const PublicSurveyPage: React.FC = () => {
     } catch {
       // Ignore storage quota errors
     }
-  }, [answers, currentQuestionIndex, draftStorageKey, isLoading, isSubmitted]);
+  }, [
+    answers,
+    currentQuestionIndex,
+    draftStorageKey,
+    history,
+    isLoading,
+    isSubmitted,
+    sessionKey,
+    settledSessionKey,
+    survey,
+  ]);
 
   useEffect(() => {
     if (survey?.title) {
@@ -131,8 +179,17 @@ export const PublicSurveyPage: React.FC = () => {
   }, [survey?.title]);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    if (shouldFocusQuestionRef.current) {
+      currentStepHeadingRef.current?.focus();
+      shouldFocusQuestionRef.current = false;
+    }
   }, [currentQuestionIndex]);
+
+  useEffect(() => {
+    if (isSubmitted) completionHeadingRef.current?.focus();
+  }, [isSubmitted]);
 
   const setAnswerValue = useCallback((questionId: string, value: any) => {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
@@ -295,6 +352,7 @@ export const PublicSurveyPage: React.FC = () => {
   };
 
   const handleSubmit = async () => {
+    if (activeSessionKeyRef.current !== sessionKey) return;
     if (!survey) return;
     setSubmissionError(null);
     if (isSinglePage) {
@@ -336,11 +394,13 @@ export const PublicSurveyPage: React.FC = () => {
           // Ignore storage errors
         }
       }
-      setIsSubmitted(true);
+      if (activeSessionKeyRef.current === sessionKey) setIsSubmitted(true);
     } catch (err: any) {
-      setSubmissionError(err.response?.data?.error || 'Failed to submit response. Please try again.');
+      if (activeSessionKeyRef.current === sessionKey) {
+        setSubmissionError(err.response?.data?.error || 'Failed to submit response. Please try again.');
+      }
     } finally {
-      setIsSubmitting(false);
+      if (activeSessionKeyRef.current === sessionKey) setIsSubmitting(false);
     }
   };
 
@@ -362,6 +422,7 @@ export const PublicSurveyPage: React.FC = () => {
     if (nextIdx === 'end') {
       handleSubmit();
     } else {
+      shouldFocusQuestionRef.current = true;
       navigateWithTransition('forward', () => {
         setHistory((prev) => [...prev, currentQuestionIndex]);
         setCurrentQuestionIndex(nextIdx);
@@ -373,6 +434,7 @@ export const PublicSurveyPage: React.FC = () => {
     if (history.length > 0) {
       setValidationError(null);
       setInvalidQuestionId(null);
+      shouldFocusQuestionRef.current = true;
       navigateWithTransition('backward', () => {
         const newHistory = [...history];
         const prevIdx = newHistory.pop()!;
@@ -495,9 +557,13 @@ export const PublicSurveyPage: React.FC = () => {
     }
   }, [survey?.theme?.fontFamily]);
 
-  if (isLoading) {
+  if (isLoading || settledSessionKey !== sessionKey) {
     return (
-      <div className="public-survey-loading public-survey-shell flex min-h-screen items-center justify-center">
+      <div
+        role="status"
+        aria-label="Loading survey"
+        className="public-survey-loading public-survey-shell flex min-h-screen items-center justify-center"
+      >
         <div className="h-10 w-10 animate-spin rounded-full border-3 border-[#dce3f2] border-t-[#4169b2]" />
       </div>
     );
@@ -506,10 +572,10 @@ export const PublicSurveyPage: React.FC = () => {
   if (error || !survey) {
     return (
       <div className="public-survey-shell flex min-h-screen flex-col items-center justify-center p-4">
-        <div className="public-survey-card public-survey-state-card w-full max-w-[620px] p-8 text-center sm:p-12">
-          <h2 className="mb-2 text-2xl font-extrabold text-[#14214a]">
+        <div role="alert" className="public-survey-card public-survey-state-card p-8 text-center sm:p-12">
+          <h1 className="mb-2 text-2xl font-extrabold text-[#14214a]">
             {error === "This survey is currently closed." ? "This survey isn't accepting responses." : 'Survey unavailable'}
-          </h2>
+          </h1>
           <p className="text-sm leading-relaxed text-[#5d6985]">
             {error === "This survey is currently closed." ? 'The survey owner has closed this survey for now.' : error}
           </p>
@@ -597,6 +663,13 @@ export const PublicSurveyPage: React.FC = () => {
     const isRating = question.type === 'rating';
 
     const rawOptions = optionsByQuestionId[question.id] || [];
+    const questionHeadingId = `survey-question-${question.id}`;
+    const ariaDescribedBy = [
+      question.description ? `survey-question-description-${question.id}` : null,
+      invalidQuestionId === question.id ? `survey-validation-${question.id}` : null,
+    ].filter((id): id is string => id !== null).join(' ') || undefined;
+    const ariaInvalid = invalidQuestionId === question.id || undefined;
+    const ariaRequired = question.required || undefined;
     const placeholderText =
       question.placeholder ||
       question.config?.placeholder ||
@@ -615,6 +688,10 @@ export const PublicSurveyPage: React.FC = () => {
               onChange={(e) => setAnswerValue(question.id, e.target.value)}
               placeholder={placeholderText}
               maxLength={question.maxLength}
+              aria-labelledby={questionHeadingId}
+              aria-describedby={ariaDescribedBy}
+              aria-required={ariaRequired}
+              aria-invalid={ariaInvalid}
               className="public-survey-input h-14 w-full px-5 text-base sm:text-lg text-slate-900 shadow-xs focus:outline-none"
               style={{ borderRadius: radiusElement }}
             />
@@ -638,6 +715,10 @@ export const PublicSurveyPage: React.FC = () => {
               placeholder={placeholderText}
               maxLength={question.maxLength}
               rows={4}
+              aria-labelledby={questionHeadingId}
+              aria-describedby={ariaDescribedBy}
+              aria-required={ariaRequired}
+              aria-invalid={ariaInvalid}
               className="public-survey-input min-h-36 w-full resize-y p-5 text-base text-slate-900 shadow-xs focus:outline-none"
               style={{ borderRadius: radiusElement }}
             />
@@ -680,7 +761,7 @@ export const PublicSurveyPage: React.FC = () => {
                     >
                       {isSelected && <Check className="h-4 w-4" strokeWidth={3} />}
                     </div>
-                    <span className={`text-base leading-snug ${isSelected ? 'font-bold text-slate-900' : 'font-medium text-slate-800'}`}>
+                    <span className={`min-w-0 [overflow-wrap:anywhere] text-base leading-snug ${isSelected ? 'font-bold text-slate-900' : 'font-medium text-slate-800'}`}>
                       {optLabel}
                     </span>
                   </div>
@@ -702,6 +783,10 @@ export const PublicSurveyPage: React.FC = () => {
                     name={question.id}
                     value={optLabel}
                     className="sr-only"
+                    aria-label={`${question.title}: ${optLabel}`}
+                    aria-describedby={ariaDescribedBy}
+                    aria-required={ariaRequired}
+                    aria-invalid={ariaInvalid}
                     checked={isSelected}
                     onChange={(e) => {
                       if (isMultiChoice) {
@@ -751,14 +836,15 @@ export const PublicSurveyPage: React.FC = () => {
                         : (String(answers[question.id] || '').startsWith('Other: ') ? String(answers[question.id]).replace('Other: ', '') : '')
                     }
                     onClick={(e) => e.stopPropagation()}
+                    aria-label={`${question.title}: Other, please specify`}
+                    aria-describedby={ariaDescribedBy}
+                    aria-required={question.required || undefined}
+                    aria-invalid={ariaInvalid}
                     onChange={(e) => {
-                      const otherVal = e.target.value ? `Other: ${e.target.value}` : 'Other: ';
-                      if (isMultiChoice) {
-                        const curr = (answers[question.id] || []).filter((v: string) => !v.startsWith('Other: '));
-                        setAnswerValue(question.id, [...curr, otherVal]);
-                      } else {
-                        setAnswerValue(question.id, otherVal);
-                      }
+                      setAnswerValue(
+                        question.id,
+                        updateOtherChoiceAnswer(answers[question.id], isMultiChoice, e.target.value)
+                      );
                     }}
                     className="mt-1 h-10 w-full border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     style={{ borderRadius: radiusElement }}
@@ -773,6 +859,10 @@ export const PublicSurveyPage: React.FC = () => {
           <select
             value={answers[question.id] || ''}
             onChange={(e) => setAnswerValue(question.id, e.target.value)}
+            aria-labelledby={questionHeadingId}
+            aria-describedby={ariaDescribedBy}
+            aria-required={ariaRequired}
+            aria-invalid={ariaInvalid}
             className="public-survey-input h-14 w-full px-5 text-base text-slate-900 shadow-xs focus:outline-none"
             style={{ borderRadius: radiusElement }}
           >
@@ -789,7 +879,12 @@ export const PublicSurveyPage: React.FC = () => {
               <span>{question.nps?.minLabel || question.config?.minLabel || 'Not likely'}</span>
               <span>{question.nps?.maxLabel || question.config?.maxLabel || 'Extremely likely'}</span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label={question.required ? `${question.title} (required)` : question.title}
+              aria-invalid={ariaInvalid}
+              className="flex flex-wrap items-center justify-between gap-2"
+            >
               {Array.from(
                 { length: question.type === 'nps' || question.displayType === 'nps' ? 11 : ((question.config?.max || 5) - (question.config?.min || 1) + 1) },
                 (_, i) => (question.type === 'nps' || question.displayType === 'nps' ? i : i + (question.config?.min || 1))
@@ -798,6 +893,9 @@ export const PublicSurveyPage: React.FC = () => {
                   key={val}
                   type="button"
                   onClick={() => setAnswerValue(question.id, val)}
+                  aria-label={`${question.title}: ${val}`}
+                  aria-pressed={answers[question.id] === val}
+                  aria-describedby={ariaDescribedBy}
                   className={`public-survey-scale h-11 w-11 sm:h-12 sm:w-12 text-base sm:text-lg font-extrabold transition-all active:scale-95 ${
                     answers[question.id] === val
                       ? 'is-selected'
@@ -822,6 +920,9 @@ export const PublicSurveyPage: React.FC = () => {
               return (
                 <>
                   <div
+                    role="group"
+                    aria-label={question.required ? `${question.title} (required)` : question.title}
+                    aria-invalid={ariaInvalid}
                     className="flex flex-wrap items-center gap-3"
                     onMouseLeave={() => setHoveredRating((prev) => ({ ...prev, [question.id]: null }))}
                   >
@@ -836,6 +937,9 @@ export const PublicSurveyPage: React.FC = () => {
                             type="button"
                             onMouseEnter={() => setHoveredRating((prev) => ({ ...prev, [question.id]: val }))}
                             onClick={() => setAnswerValue(question.id, val)}
+                            aria-label={`${question.title}: rate ${val} of ${max}`}
+                            aria-pressed={isExact}
+                            aria-describedby={ariaDescribedBy}
                             className={`h-12 w-12 border text-lg font-extrabold transition-all active:scale-95 ${
                               isExact
                                 ? 'border-blue-600 bg-blue-600 text-white shadow-md'
@@ -860,7 +964,9 @@ export const PublicSurveyPage: React.FC = () => {
                             type="button"
                             onMouseEnter={() => setHoveredRating((prev) => ({ ...prev, [question.id]: val }))}
                             onClick={() => setAnswerValue(question.id, val)}
-                            aria-label={`Rate ${val} out of ${max}`}
+                            aria-label={`${question.title}: rate ${val} out of ${max}`}
+                            aria-pressed={isExact}
+                            aria-describedby={ariaDescribedBy}
                             className={`rounded-2xl p-2 text-3xl sm:text-4xl transition-all hover:scale-125 active:scale-95 ${
                               isExact ? 'scale-125 bg-blue-50' : 'opacity-65 hover:opacity-100'
                             }`}
@@ -879,7 +985,9 @@ export const PublicSurveyPage: React.FC = () => {
                           onBlur={() => setHoveredRating((prev) => ({ ...prev, [question.id]: null }))}
                           onClick={() => setAnswerValue(question.id, val)}
                           className="group rounded-2xl p-2 transition-transform hover:scale-110 active:scale-95 focus:outline-none"
-                          aria-label={`${val} of ${max} stars`}
+                          aria-label={`${question.title}: ${val} of ${max} stars`}
+                          aria-pressed={isExact}
+                          aria-describedby={ariaDescribedBy}
                         >
                           <svg
                             className="h-10 w-10 sm:h-12 sm:w-12 transition-colors duration-150"
@@ -922,11 +1030,17 @@ export const PublicSurveyPage: React.FC = () => {
     return (
       <div className="public-survey-shell flex min-h-screen items-center justify-center p-4 sm:p-6" style={themeStyle}>
         {configuredTheme.customCSS && <style>{configuredTheme.customCSS}</style>}
-        <div className="public-survey-card public-survey-state-card w-full max-w-[620px] p-8 text-center sm:p-12">
+        <div role="status" aria-live="polite" className="public-survey-card public-survey-state-card p-8 text-center sm:p-12">
           <div className="public-survey-badge mb-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold">
             <span>✓</span> Response completed
           </div>
-          <h2 className="text-3xl font-extrabold tracking-tight text-[#14214a]">Thanks for your response</h2>
+          <h1
+            ref={completionHeadingRef}
+            tabIndex={-1}
+            className="rounded-sm text-3xl font-extrabold tracking-tight text-[#14214a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--survey-primary)] focus-visible:ring-offset-4"
+          >
+            Thanks for your response
+          </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#5d6985]">
             {survey.settings?.thankYouMessage || 'Your response has been securely saved.'}
           </p>
@@ -997,6 +1111,8 @@ export const PublicSurveyPage: React.FC = () => {
               </div>
               <div
                 role="progressbar"
+                aria-label={progressLabel}
+                aria-valuetext={progressLabel}
                 aria-valuenow={Math.round(progress)}
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -1018,6 +1134,9 @@ export const PublicSurveyPage: React.FC = () => {
                   return (
                     <section
                       key={question.id}
+                      role="group"
+                      aria-labelledby={`survey-question-${question.id}`}
+                      aria-invalid={invalidQuestionId === question.id || undefined}
                       ref={(el) => {
                         questionSectionRefs.current[question.id] = el;
                       }}
@@ -1029,12 +1148,12 @@ export const PublicSurveyPage: React.FC = () => {
                         <span className="mb-2 block text-[13px] font-semibold" style={{ color: 'var(--survey-primary)' }}>
                           Question {index + 1}
                         </span>
-                        <h2 className="text-xl font-extrabold leading-snug text-[#172342] sm:text-2xl">
+                        <h2 id={`survey-question-${question.id}`} className="text-xl font-extrabold leading-snug text-[#172342] sm:text-2xl">
                           {question.title}
-                          {question.required && <span className="ml-1" style={{ color: 'var(--survey-primary)' }}>*</span>}
+                          {question.required && <span aria-hidden="true" className="ml-1" style={{ color: 'var(--survey-primary)' }}>*</span>}
                         </h2>
                         {question.description && (
-                          <p className="mt-1.5 text-xs leading-relaxed text-slate-500">{question.description}</p>
+                          <p id={`survey-question-description-${question.id}`} className="mt-1.5 text-xs leading-relaxed text-slate-500">{question.description}</p>
                         )}
                       </div>
                       {renderQuestionInputs(question)}
@@ -1044,7 +1163,15 @@ export const PublicSurveyPage: React.FC = () => {
               </div>
               <div className="flex items-center justify-end border-t border-[#e4e9f3] bg-[#f8faff] px-6 py-5 sm:px-10">
                 <div className="flex flex-wrap items-center justify-end gap-4">
-                  {validationError && <p role="alert" className="text-xs font-bold text-[#d9534f]">{validationError}</p>}
+                  {validationError && (
+                    <p
+                      id={invalidQuestionId ? `survey-validation-${invalidQuestionId}` : undefined}
+                      role="alert"
+                      className="text-xs font-bold text-[#d9534f]"
+                    >
+                      {validationError}
+                    </p>
+                  )}
                   {submissionError && <p role="alert" className="text-xs font-bold text-[#d9534f]">{submissionError}</p>}
                   <button
                     onClick={handleSubmit}
@@ -1053,7 +1180,6 @@ export const PublicSurveyPage: React.FC = () => {
                     style={{ borderRadius: radiusElement }}
                   >
                     Submit response
-                    <ArrowUpRight className="ml-2 h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -1065,18 +1191,27 @@ export const PublicSurveyPage: React.FC = () => {
                   <div className="public-survey-badge mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-bold">
                     Step {currentQuestionIndex + 1}
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-extrabold leading-snug text-slate-900">
+                  <h2
+                    id={currentQ ? `survey-question-${currentQ.id}` : undefined}
+                    ref={currentStepHeadingRef}
+                    tabIndex={-1}
+                    className="rounded-sm text-2xl sm:text-3xl font-extrabold leading-snug text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--survey-primary)] focus-visible:ring-offset-4"
+                  >
                     {currentQ?.title}
-                    {currentQ?.required && <span className="ml-1" style={{ color: 'var(--survey-primary)' }}>*</span>}
+                    {currentQ?.required && <span aria-hidden="true" className="ml-1" style={{ color: 'var(--survey-primary)' }}>*</span>}
                   </h2>
                   {currentQ?.description && (
-                    <p className="mt-2 text-sm leading-relaxed text-slate-500">{currentQ.description}</p>
+                    <p id={`survey-question-description-${currentQ.id}`} className="mt-2 text-sm leading-relaxed text-slate-500">{currentQ.description}</p>
                   )}
                 </div>
 
                 {currentQ && renderQuestionInputs(currentQ)}
                 {validationError && (
-                  <p role="alert" className="mt-4 text-xs font-bold text-[#d9534f]">
+                  <p
+                    id={currentQ ? `survey-validation-${currentQ.id}` : undefined}
+                    role="alert"
+                    className="mt-4 text-xs font-bold text-[#d9534f]"
+                  >
                     {validationError}
                   </p>
                 )}
