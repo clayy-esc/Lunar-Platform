@@ -66,7 +66,7 @@ export function DataTable<T>({
         </div>
       )}
 
-      <div className="rounded-md border border-border overflow-x-auto bg-card">
+      <div className="data-table-scroll rounded-md border border-border overflow-x-auto bg-card">
         <Table>
           <TableHeader className="bg-muted/50 text-[13px] font-semibold">
             <TableRow>

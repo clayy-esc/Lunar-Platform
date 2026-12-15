@@ -10,11 +10,12 @@ interface TopbarProps {
   onUnpublish?: () => void;
   isUnpublishing?: boolean;
   onMenuOpen?: () => void;
+  isMobileNavOpen?: boolean;
   onCreateSurvey?: () => void;
   isCreatingSurvey?: boolean;
 }
 
-export const Topbar: React.FC<TopbarProps> = ({ survey, onPublish, isPublishing, onUnpublish, isUnpublishing, onMenuOpen, onCreateSurvey, isCreatingSurvey }) => {
+export const Topbar: React.FC<TopbarProps> = ({ survey, onPublish, isPublishing, onUnpublish, isUnpublishing, onMenuOpen, isMobileNavOpen = false, onCreateSurvey, isCreatingSurvey }) => {
   return (
     <header className="app-topbar relative z-10 flex h-auto min-h-20 shrink-0 items-center justify-between border-b px-4 py-3 sm:px-6 lg:px-8">
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -22,7 +23,7 @@ export const Topbar: React.FC<TopbarProps> = ({ survey, onPublish, isPublishing,
           type="button"
           onClick={onMenuOpen}
           aria-label="Open survey navigation"
-          aria-expanded={Boolean(onMenuOpen)}
+          aria-expanded={isMobileNavOpen}
           aria-controls="survey-navigation"
           className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e4e9f3] bg-white text-[#172342] shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4169b2] md:hidden"
         >
@@ -49,18 +50,20 @@ export const Topbar: React.FC<TopbarProps> = ({ survey, onPublish, isPublishing,
                     href={`/s/${survey.publicSlug}`} 
                     target="_blank" 
                     rel="noopener noreferrer"
+                    aria-label="Open live survey in a new tab"
                     className="topbar-live-link flex items-center text-[11px] font-semibold text-[#4169b2] transition-colors hover:text-[#293b65] hover:underline"
                   >
                     <ExternalLink className="w-3 h-3 mr-1" />
-                    View live survey
+                    <span className="topbar-live-link-label">View live survey</span>
                   </a>
                 ) : (
                   <span
                     className="topbar-live-link flex items-center text-[11px] font-medium text-slate-400 cursor-help"
+                    aria-label="Live link is available after publishing"
                     title="Publish the survey to activate this public link"
                   >
                     <ExternalLink className="w-3 h-3 mr-1 opacity-40" />
-                    Live link (publish to activate)
+                    <span className="topbar-live-link-label">Live link (publish to activate)</span>
                   </span>
                 )
               )}
@@ -75,9 +78,9 @@ export const Topbar: React.FC<TopbarProps> = ({ survey, onPublish, isPublishing,
 
       <div className="topbar-actions ml-3 flex shrink-0 items-center gap-2 sm:gap-3">
         {!survey && onCreateSurvey && (
-          <Button size="sm" onClick={onCreateSurvey} isLoading={isCreatingSurvey} className="topbar-create-survey">
-            <Plus className="mr-1.5 h-4 w-4" />
-            Create survey
+          <Button size="sm" aria-label="Create survey" onClick={onCreateSurvey} isLoading={isCreatingSurvey} className="topbar-create-survey">
+            <Plus className="h-4 w-4" />
+            <span className="topbar-create-survey-label">Create survey</span>
           </Button>
         )}
         {survey && survey.status === 'draft' && onPublish && (

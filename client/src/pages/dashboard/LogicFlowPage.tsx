@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AppShell } from '../../components/layout/AppShell';
 import { Survey, LogicRule } from '../../types';
@@ -22,6 +22,7 @@ import {
   Position,
   useNodesState,
   useEdgesState,
+  useReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Save, Trash2, Plus, GitMerge, AlertTriangle } from 'lucide-react';
@@ -45,6 +46,40 @@ const QuestionNode = ({ data }: { data: { title: string; isEnd: boolean; order: 
 
 const nodeTypes = { question: QuestionNode };
 
+const FitViewOnResize: React.FC<{ containerRef: React.RefObject<HTMLDivElement | null> }> = ({ containerRef }) => {
+  const { fitView } = useReactFlow();
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    let width = container.clientWidth;
+    let height = container.clientHeight;
+    let frame = 0;
+
+    const observer = new ResizeObserver(() => {
+      const nextWidth = container.clientWidth;
+      const nextHeight = container.clientHeight;
+      if (!nextWidth || !nextHeight || (nextWidth === width && nextHeight === height)) return;
+
+      width = nextWidth;
+      height = nextHeight;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        void fitView({ padding: 0.1 });
+      });
+    });
+
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [containerRef, fitView]);
+
+  return null;
+};
+
 export const LogicFlowPage: React.FC = () => {
   const { surveyId } = useParams<{ surveyId: string }>();
   const navigate = useNavigate();
@@ -57,6 +92,7 @@ export const LogicFlowPage: React.FC = () => {
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const logicFlowCanvasRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const fetchSurvey = async () => {
@@ -248,7 +284,7 @@ export const LogicFlowPage: React.FC = () => {
         </div>
         <div className="logic-flow-height flex min-h-0 gap-6">
           {/* Logic Rules Sidebar */}
-          <div className="logic-rule-sidebar flex h-full w-96 shrink-0 flex-col overflow-hidden rounded-2xl border border-[#e4e9f3] bg-white shadow-sm">
+          <div className="logic-rule-sidebar flex h-full shrink-0 flex-col overflow-hidden rounded-2xl border border-[#e4e9f3] bg-white shadow-sm">
             <div className="flex items-center justify-between border-b border-[#e4e9f3] bg-[#f8faff] p-4">
               <h3 className="flex items-center font-extrabold text-[#172342]">
                 <GitMerge className="mr-2 h-4 w-4 text-[#4169b2]" />
@@ -352,7 +388,7 @@ export const LogicFlowPage: React.FC = () => {
           </div>
 
           {/* React Flow Canvas */}
-          <div className="logic-flow-canvas relative flex-1 overflow-hidden rounded-2xl border border-[#dce3f2] shadow-inner">
+          <div ref={logicFlowCanvasRef} className="logic-flow-canvas relative flex-none overflow-hidden rounded-2xl border border-[#dce3f2] shadow-inner lg:flex-1">
             <ReactFlow
               nodes={nodes}
               edges={edges}
@@ -372,6 +408,7 @@ export const LogicFlowPage: React.FC = () => {
             >
               <Background color="#dfe6f5" gap={18} />
               <Controls position="bottom-left" showInteractive={false} />
+              <FitViewOnResize containerRef={logicFlowCanvasRef} />
             </ReactFlow>
           </div>
         </div>

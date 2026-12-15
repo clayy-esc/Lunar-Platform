@@ -68,7 +68,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, survey, onPublish,
   };
 
   return (
-    <div className="app-shell relative flex h-screen overflow-hidden">
+    <div className="app-shell relative flex h-[100dvh] overflow-hidden">
       <Sidebar
         surveyId={survey?._id}
         surveyTitle={survey?.title}
@@ -77,7 +77,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, survey, onPublish,
         onMobileClose={() => setIsMobileNavOpen(false)}
       />
       <div className="app-shell-content relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
-        {headerSurvey ? <SurveyHeader survey={headerSurvey} isDirty={isDirty} saveState={saveState} savedAt={savedAt} isPublishing={isPublishing} isUnpublishing={isUnpublishing} onTitleChange={handleTitleChange} onSaveDraft={onSaveDraft} onPublish={handlePublish} onUnpublish={handleUnpublish} /> : <Topbar onCreateSurvey={onCreateSurvey} isCreatingSurvey={isCreatingSurvey} onMenuOpen={() => setIsMobileNavOpen(true)} />}
+        {headerSurvey ? <SurveyHeader survey={headerSurvey} isDirty={isDirty} saveState={saveState} savedAt={savedAt} isPublishing={isPublishing} isUnpublishing={isUnpublishing} onTitleChange={handleTitleChange} onSaveDraft={onSaveDraft} onPublish={handlePublish} onUnpublish={handleUnpublish} onMenuOpen={() => setIsMobileNavOpen(true)} isMobileNavOpen={isMobileNavOpen} /> : <Topbar onCreateSurvey={onCreateSurvey} isCreatingSurvey={isCreatingSurvey} onMenuOpen={() => setIsMobileNavOpen(true)} isMobileNavOpen={isMobileNavOpen} />}
         <main className="workspace-main min-h-0 flex-1 overflow-y-auto">
           <div className="workspace-content mx-auto min-h-full w-full">
             {children}

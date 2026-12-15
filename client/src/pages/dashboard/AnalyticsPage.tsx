@@ -112,7 +112,7 @@ export const AnalyticsPage: React.FC = () => {
   };
 
   if (isLoading) {
-    return <AppShell><div className="analytics-page"><Skeleton className="h-10 w-72" /><Skeleton className="h-5 w-96" /><div className="analytics-stat-grid">{[1, 2, 3, 4].map((item) => <Skeleton key={item} className="h-32" />)}</div><Skeleton className="h-80" /></div></AppShell>;
+    return <AppShell><div className="analytics-page"><Skeleton className="h-10 w-72" /><Skeleton className="h-5 w-full max-w-96" /><div className="analytics-stat-grid">{[1, 2, 3, 4].map((item) => <Skeleton key={item} className="h-32" />)}</div><Skeleton className="h-80" /></div></AppShell>;
   }
 
   if (!survey || !analytics) return null;

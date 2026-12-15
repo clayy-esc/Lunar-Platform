@@ -195,7 +195,7 @@ export const DashboardRoot: React.FC = () => {
                           </Dropdown>
                         </div>
                       </div>
-                      <CardDescription className="line-clamp-2 min-h-10 text-xs">{survey.description || <span className="text-[#98a2b8]">No description yet. <button type="button" className="font-bold text-[#3b62c4] hover:underline" onClick={(event) => { event.stopPropagation(); navigate(`/dashboard/${survey._id}/builder`); }}>Add</button></span>}</CardDescription>
+                      <CardDescription className="line-clamp-2 min-h-10 text-xs">{survey.description || <span className="text-[#98a2b8]">No description yet. <button type="button" className="dashboard-description-add font-bold text-[#3b62c4] hover:underline" onClick={(event) => { event.stopPropagation(); navigate(`/dashboard/${survey._id}/builder`); }}>Add</button></span>}</CardDescription>
                     </CardHeader>
                     <div className="dashboard-card-metadata flex items-center gap-2 text-[11px] font-semibold text-[#6b7699]">
                       <span>{survey.questions?.length || 0} questions</span><span className="h-1 w-1 rounded-full bg-[#b8c3ee]" /><span>{(Number(survey.responseCount) || 0).toLocaleString()} responses</span>

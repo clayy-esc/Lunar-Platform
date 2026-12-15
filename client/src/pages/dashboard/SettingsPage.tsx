@@ -193,7 +193,7 @@ export const SettingsPage: React.FC = () => {
             <CardDescription>Download a response archive and remove older records when storage needs to be reclaimed.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="flex flex-col sm:flex-row gap-4 items-end">
+            <div className="flex flex-col lg:flex-row gap-4 items-end">
               <div className="flex-1 w-full">
                 <Input 
                   type="date" 

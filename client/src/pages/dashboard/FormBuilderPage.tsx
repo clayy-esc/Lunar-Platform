@@ -562,7 +562,7 @@ export const FormBuilderPage: React.FC = () => {
                     </button>
                     <span className="builder-number">{index + 1}</span>
 
-                    <div className="min-w-0 flex-1" onClick={(e) => e.stopPropagation()}>
+                    <div className="min-w-[100px] flex-1" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center">
                         <input
                           value={question.title}
