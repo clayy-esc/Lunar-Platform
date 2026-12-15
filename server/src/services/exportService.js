@@ -2,6 +2,7 @@ const { format } = require('fast-csv');
 const { Transform } = require('stream');
 const { pipeline } = require('stream/promises');
 const Response = require('../models/Response');
+const csvSafetyPromise = import('../../../shared/csvSafety.mjs');
 
 /**
  * Stream responses as CSV directly to HTTP response.
@@ -9,12 +10,13 @@ const Response = require('../models/Response');
  * Memory usage stays constant regardless of dataset size.
  */
 async function streamCSV(surveyId, userId, questions, res) {
+  const { escapeSpreadsheetCell } = await csvSafetyPromise;
   const headers = ['Response ID', 'Submitted At', 'Completion Time (s)'];
   for (const q of questions) {
     headers.push(q.title || q.id);
   }
 
-  const csvStream = format({ headers });
+  const csvStream = format({ headers: headers.map(escapeSpreadsheetCell) });
 
   const cursor = Response.find({ surveyId, userId })
     .sort({ 'metadata.submittedAt': -1 })
@@ -25,11 +27,11 @@ async function streamCSV(surveyId, userId, questions, res) {
     objectMode: true,
     transform(doc, encoding, callback) {
       const row = {
-        'Response ID': doc._id.toString(),
-        'Submitted At': doc.metadata?.submittedAt
+        [escapeSpreadsheetCell('Response ID')]: doc._id.toString(),
+        [escapeSpreadsheetCell('Submitted At')]: doc.metadata?.submittedAt
           ? new Date(doc.metadata.submittedAt).toISOString()
           : '',
-        'Completion Time (s)': doc.metadata?.completionTime || '',
+        [escapeSpreadsheetCell('Completion Time (s)')]: doc.metadata?.completionTime || '',
       };
 
       for (const q of questions) {
@@ -38,7 +40,7 @@ async function streamCSV(surveyId, userId, questions, res) {
         if (Array.isArray(value)) {
           value = value.join('; ');
         }
-        row[q.title || q.id] = String(value);
+        row[escapeSpreadsheetCell(q.title || q.id)] = escapeSpreadsheetCell(value);
       }
 
       this.push(row);

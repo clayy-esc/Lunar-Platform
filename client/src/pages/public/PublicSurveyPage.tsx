@@ -40,6 +40,7 @@ export const PublicSurveyPage: React.FC = () => {
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
 
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -136,6 +137,7 @@ export const PublicSurveyPage: React.FC = () => {
   const setAnswerValue = useCallback((questionId: string, value: any) => {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
     setValidationError(null);
+    setSubmissionError(null);
     setInvalidQuestionId((prev) => (prev === questionId ? null : prev));
   }, []);
 
@@ -145,6 +147,7 @@ export const PublicSurveyPage: React.FC = () => {
     setCurrentQuestionIndex(0);
     setValidationError(null);
     setInvalidQuestionId(null);
+    setSubmissionError(null);
     setDraftRestored(false);
     if (draftStorageKey) {
       try {
@@ -293,6 +296,7 @@ export const PublicSurveyPage: React.FC = () => {
 
   const handleSubmit = async () => {
     if (!survey) return;
+    setSubmissionError(null);
     if (isSinglePage) {
       const missingRequired = visibleQuestions.find((question) => {
         const answer = answers[question.id];
@@ -334,7 +338,7 @@ export const PublicSurveyPage: React.FC = () => {
       }
       setIsSubmitted(true);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to submit response. Please try again.');
+      setSubmissionError(err.response?.data?.error || 'Failed to submit response. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -1041,6 +1045,7 @@ export const PublicSurveyPage: React.FC = () => {
               <div className="flex items-center justify-end border-t border-[#e4e9f3] bg-[#f8faff] px-6 py-5 sm:px-10">
                 <div className="flex flex-wrap items-center justify-end gap-4">
                   {validationError && <p role="alert" className="text-xs font-bold text-[#d9534f]">{validationError}</p>}
+                  {submissionError && <p role="alert" className="text-xs font-bold text-[#d9534f]">{submissionError}</p>}
                   <button
                     onClick={handleSubmit}
                     disabled={isSubmitting}
@@ -1073,6 +1078,11 @@ export const PublicSurveyPage: React.FC = () => {
                 {validationError && (
                   <p role="alert" className="mt-4 text-xs font-bold text-[#d9534f]">
                     {validationError}
+                  </p>
+                )}
+                {submissionError && (
+                  <p role="alert" className="mt-4 text-xs font-bold text-[#d9534f]">
+                    {submissionError}
                   </p>
                 )}
               </div>

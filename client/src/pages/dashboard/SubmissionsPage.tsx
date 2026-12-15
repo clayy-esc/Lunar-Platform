@@ -101,8 +101,7 @@ export const SubmissionsPage: React.FC = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 0);
-      window.URL.revokeObjectURL(objectUrl);
+      window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
     } catch {
       addToast('Export failed', 'error');
     }

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { useToast } from '../../components/ui/useToast';
 import { AnalyticsData, Survey } from '../../types';
 import api from '../../lib/api';
+import { escapeSpreadsheetCell } from '../../../../shared/csvSafety.mjs';
 
 const chartColors = ['#3b62c4', '#14214a', '#fdb92b', '#1f9d6a', '#7b8ed1', '#d9534f'];
 
@@ -91,13 +92,14 @@ export const AnalyticsPage: React.FC = () => {
     if (!analytics) return;
     const rows = ['Question,Answer,Count,Percentage'];
     analytics.questions.forEach((question) => {
-      if (Array.isArray(question.data)) question.data.forEach((item: any) => rows.push([question.title, item.label, item.count, item.percentage ?? ''].map((value) => `"${String(value).replaceAll('"', '""')}"`).join(',')));
+      if (Array.isArray(question.data)) question.data.forEach((item: any) => rows.push([question.title, item.label, item.count, item.percentage ?? ''].map((value) => `"${escapeSpreadsheetCell(value).replaceAll('"', '""')}"`).join(',')));
     });
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+    const objectUrl = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+    link.href = objectUrl;
     link.download = `${survey?.title || 'survey'}-analytics.csv`;
     link.click();
-    URL.revokeObjectURL(link.href);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
   };
 
   const exportChart = async () => {
